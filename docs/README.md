@@ -11,6 +11,11 @@
 
 [本地 AI 任务工作台设计](superpowers/specs/2026-12-03-local-ai-task-workbench-design.md)记录已确认的产品方向和首期验收场景。详细设计待评审，实施计划进度见[实施状态](实施状态.md)。
 
+### TypeScript 全栈源码结构整理
+
+- [设计](superpowers/specs/2026-12-04-typescript-fullstack-structure-design.md)
+- [实施计划](superpowers/plans/2026-12-04-typescript-fullstack-structure.md)
+
 ## V1 归档
 
 - [产品需求](archive/v1/产品需求.md)
