@@ -31,6 +31,7 @@ export function createProposalStore(db: Database) {
   }).immediate
   const approveProposal = db.transaction((id: string, version: number) => {
     const round = requireCurrentVersion(id, version)
+    if (round.runState !== 'active') throw new ProjectError('RUN_INACTIVE', '请先恢复本轮，再批准方案。', 409)
     if (round.approvedVersion === version) return round
     db.prepare('INSERT INTO approvals (round_id, version, created_at) VALUES (?, ?, ?)')
       .run(id, version, new Date().toISOString())

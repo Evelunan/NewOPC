@@ -14,6 +14,7 @@ import { createWorkflow } from './workflow'
 import { createChat } from './chat'
 import type { DesignAgent } from './agents'
 import { createDevelopment, type DevelopmentOptions } from './tasks'
+import { createControl } from './control'
 
 export interface ApiDependencies {
   port: number
@@ -73,6 +74,11 @@ export function buildApi(deps: ApiDependencies) {
     const workflow = createWorkflow(deps.db)
     const chat = createChat(deps.db, workflow, deps.design)
     const development = deps.development && createDevelopment(deps.db, deps.development)
+    const control = development && deps.development && createControl(deps.db, {
+      development, runner: deps.development.runner, workflow,
+      revise: (id, text) => chat.sendUserMessage(id, text),
+    })
+    if (control) app.addHook('onReady', () => control.reconcileAtStartup())
     const streams = new Set<ServerResponse>()
     app.addHook('preClose', async () => {
       for (const stream of streams) stream.end()
@@ -106,12 +112,7 @@ export function buildApi(deps: ApiDependencies) {
     })
     app.post<{ Params: { id: string; version: string } }>('/api/rounds/:id/proposals/:version/approve', async req => {
       const approved = await workflow.resumeRound(req.params.id, { kind: 'approve', version: eventCursor(req.params.version) })
-      if (development && approved.stage === 'planning') {
-        void development.startDevelopment(approved.id).catch(() => {
-          deps.db!.prepare("UPDATE rounds SET run_state = 'needs_user' WHERE id = ?").run(approved.id)
-          events.appendEvent(approved.id, 'development_blocked', { message: '无法启动开发，请检查项目目录。' })
-        })
-      }
+      if (control && approved.stage === 'planning') control.start(approved.id)
       return approved
     })
     if (development && deps.development) {
@@ -123,6 +124,18 @@ export function buildApi(deps: ApiDependencies) {
       app.get<{ Params: { id: string; runId: string } }>('/api/rounds/:id/commands/:runId', async req => {
         requireRound(req.params.id)
         return { output: runner.getOutput(req.params.id, req.params.runId) }
+      })
+    }
+    if (control) {
+      app.post<{ Params: { id: string } }>('/api/rounds/:id/pause', async (req, reply) => {
+        void control.requestPause(req.params.id).catch(() => {})
+        return reply.code(202).send(proposals.requireRound(req.params.id))
+      })
+      app.post<{ Params: { id: string } }>('/api/rounds/:id/resume', async req => control.resumePaused(req.params.id))
+      app.post<{ Params: { id: string } }>('/api/rounds/:id/corrections', async req => {
+        const result = z.object({ text: z.string().trim().min(1).max(10000) }).safeParse(req.body)
+        if (!result.success) throw new ProjectError('INVALID_MESSAGE', '请输入有效的修正要求。')
+        return control.submitCorrection(req.params.id, result.data.text)
       })
     }
     app.get<{ Params: { id: string }; Querystring: { after?: string } }>('/api/rounds/:id/events', async req => {

@@ -1,6 +1,7 @@
 import { CompositeBackend, createDeepAgent, FilesystemBackend, registerHarnessProfile, StateBackend } from 'deepagents'
 import type { ChatOpenAI } from '@langchain/openai'
 import { tool } from '@langchain/core/tools'
+import type { RunControl } from '@langchain/langgraph'
 import { z } from 'zod'
 import type { ChatMessage } from '../shared/types'
 import { createRunner } from './runner'
@@ -83,11 +84,11 @@ export function createAgents(model: ChatOpenAI, workspace?: WorkspaceAgentOption
   function handle(role: AgentRole) {
     const agent = make(role)
     return {
-      async invoke(input: { taskId: string; instruction: string }) {
-        const result = await agent.invoke(
-          { messages: [{ role: 'user', content: input.instruction }] },
-          { recursionLimit: 12, signal: AbortSignal.timeout(120000) },
-        )
+      async invoke(input: { taskId: string; instruction: string; control?: RunControl }) {
+        const state = { messages: [{ role: 'user' as const, content: input.instruction }] }
+        const config = { recursionLimit: 12, signal: AbortSignal.timeout(120000) }
+        const result = input.control ?
+          await agent.graph.invoke(state, { ...config, control: input.control }) : await agent.invoke(state, config)
         const summary = result.messages.at(-1)?.text.trim()
         if (!summary) throw new Error('Empty agent result')
         return { summary, artifactPaths: [] as string[] }

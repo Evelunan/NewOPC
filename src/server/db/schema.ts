@@ -81,6 +81,13 @@ const migrations = [`
     run_id TEXT REFERENCES command_runs(id),
     PRIMARY KEY (round_id, name)
   );
+`, `
+  CREATE TABLE development_baselines (
+    round_id TEXT NOT NULL REFERENCES rounds(id),
+    version INTEGER NOT NULL,
+    files TEXT NOT NULL,
+    PRIMARY KEY (round_id, version)
+  );
 `]
 
 export function migrate(db: Database) {

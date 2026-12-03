@@ -4,6 +4,7 @@ import type { Database } from 'better-sqlite3'
 import type { Decision, Round } from '../shared/types'
 import { createProposalStore } from './proposals'
 import { createEventStore } from './events'
+import { ProjectError } from './projects'
 
 type PendingApproval = { roundId: string; version: number }
 const state = Annotation.Root({
@@ -58,10 +59,19 @@ export function createWorkflow(db: Database) {
       return snapshot.next.includes('approval') ?
         { roundId: id, version: snapshot.values.version } : null
     },
+    reopenDesign(id: string) {
+      return serialize(id, async () => {
+        proposals.requireRound(id)
+        db.prepare("UPDATE rounds SET stage = 'clarifying', approved_version = NULL WHERE id = ?").run(id)
+      })
+    },
     resumeRound(id: string, decision: Decision) {
       return serialize(id, async () => {
         const round = decision.kind === 'approve' ?
           proposals.requireCurrentVersion(id, decision.version) : proposals.requireRound(id)
+        if (decision.kind === 'approve' && ['paused', 'pausing'].includes(round.runState)) {
+          throw new ProjectError('RUN_INACTIVE', '请先恢复本轮，再批准方案。', 409)
+        }
         if (round.stage !== 'awaiting_approval') return round
         let snapshot = await prepareApproval(round)
         if (!snapshot.next.includes('approval') && snapshot.values.decision?.kind !== decision.kind) {

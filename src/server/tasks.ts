@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
+import { RunControl } from '@langchain/langgraph'
 import type { Database } from 'better-sqlite3'
 import type { CommandResult, Round, Stage, TestResult } from '../shared/types'
 import type { AgentRole, createAgents } from './agents'
@@ -44,6 +45,7 @@ export function createDevelopment(db: Database, options: DevelopmentOptions) {
   const { runner } = options
   const delivery = createDelivery(db, runner)
   const active = new Map<string, Promise<void>>()
+  const controls = new Map<string, RunControl>()
   const stage = (id: string, value: Stage) => {
     db.prepare('UPDATE rounds SET stage = ? WHERE id = ?').run(value, id)
     events.appendEvent(id, 'stage_changed', { stage: value })
@@ -51,7 +53,7 @@ export function createDevelopment(db: Database, options: DevelopmentOptions) {
   function status(id: string, role: AgentRole, task: string, value: string, message: string) {
     events.appendEvent(id, 'agent_status', { role, task, status: value, message })
   }
-  async function execute(round: Round) {
+  async function execute(round: Round, control: RunControl) {
     const id = round.id
     const assertApproved = () => {
       proposals.assertApproved(id, round.proposalVersion)
@@ -60,7 +62,12 @@ export function createDevelopment(db: Database, options: DevelopmentOptions) {
     const project = projects.getProject(round.projectId)!
     const plan = proposals.listProposals(id).find(p => p.version === round.proposalVersion)!.markdown
     const agents = options.agents({ root: project.root, roundId: id, assertApproved, runner })
-    const before = snapshot(project.root)
+    const stored = db.prepare<[string, number], { files: string }>(
+      'SELECT files FROM development_baselines WHERE round_id = ? AND version = ?',
+    ).get(id, round.proposalVersion)
+    const before = stored ? JSON.parse(stored.files) as Record<string, string> : snapshot(project.root)
+    if (!stored) db.prepare('INSERT INTO development_baselines (round_id, version, files) VALUES (?, ?, ?)')
+      .run(id, round.proposalVersion, JSON.stringify(before))
     const issues: string[] = []
     let readyForAcceptance = false
     const note = (reason: string) => { issues.push(reason) }
@@ -70,7 +77,7 @@ export function createDevelopment(db: Database, options: DevelopmentOptions) {
       const taskId = randomUUID()
       status(id, role, label, 'running', label)
       try {
-        const result = await agents[role].invoke({ taskId, instruction })
+        const result = await agents[role].invoke({ taskId, instruction, control })
         assertApproved()
         const summary = options.redact?.(result.summary) ?? result.summary
         status(id, role, label, 'completed', summary.slice(0, 2000))
@@ -94,25 +101,28 @@ export function createDevelopment(db: Database, options: DevelopmentOptions) {
     try {
       assertApproved()
       status(id, 'main', '开发协调', 'running', '主 Agent 正在协调开发和验证')
-      stage(id, 'developing')
-      recordTest({ status: 'not_run', reason: '尚未开始测试' })
-      const root = requireWorkspaceRoot(project.root)
-      if (readdirSync(root).length === 0) copyWorkspaceTemplate(root, assertApproved)
-      else requireWorkspacePath(root, '/package-lock.json')
-      const planPath = requireWorkspacePath(root, '/docs/approved-plan.md')
-      mkdirSync(dirname(planPath), { recursive: true })
-      writeFileSync(planPath, plan, 'utf8')
-      if ((await command('install')).outcome !== 'succeeded') {
-        recordTest({ status: 'not_run', reason: '依赖安装未成功' })
-        note('依赖安装未成功，请查看命令记录。')
-        return
+      if (round.stage !== 'testing') {
+        stage(id, 'developing')
+        recordTest({ status: 'not_run', reason: '尚未开始测试' })
+        const root = requireWorkspaceRoot(project.root)
+        if (readdirSync(root).length === 0) copyWorkspaceTemplate(root, assertApproved)
+        else requireWorkspacePath(root, '/package-lock.json')
+        const planPath = requireWorkspacePath(root, '/docs/approved-plan.md')
+        mkdirSync(dirname(planPath), { recursive: true })
+        writeFileSync(planPath, plan, 'utf8')
+        const installed = runner.listResults(id).some(item => item.operation === 'install' && item.outcome === 'succeeded')
+        if ((!installed || round.stage === 'planning') && (await command('install')).outcome !== 'succeeded') {
+          recordTest({ status: 'not_run', reason: '依赖安装未成功' })
+          note('依赖安装未成功，请查看命令记录。')
+          return
+        }
+        await agent('development', '实现批准的方案', [
+          'Implement the approved requirements below in the template. Use filesystem tools to make real changes.',
+          'Use the existing npm scripts, SQLite and Fastify. Do not run commands yourself; the workbench will verify.',
+          'Keep app.mjs exporting createApp, preserve /api/health, and keep the server compatible with server.mjs.',
+          plan,
+        ].join('\n'))
       }
-      await agent('development', '实现批准的方案', [
-        'Implement the approved requirements below in the template. Use filesystem tools to make real changes.',
-        'Use the existing npm scripts, SQLite and Fastify. Do not run commands yourself; the workbench will verify.',
-        'Keep app.mjs exporting createApp, preserve /api/health, and keep the server compatible with server.mjs.',
-        plan,
-      ].join('\n'))
       let repairAttempts = 0
       while (true) {
         stage(id, 'testing')
@@ -147,7 +157,7 @@ export function createDevelopment(db: Database, options: DevelopmentOptions) {
           'Fix the cause of the verification failure within approved scope. Keep tests meaningful.\n' + report.slice(-5500) + '\n' + plan)
       }
     } catch (error) {
-      if (!(error instanceof ProjectError) || error.code !== 'RUN_INACTIVE') {
+      if (!control.drainRequested && (!(error instanceof ProjectError) || error.code !== 'RUN_INACTIVE')) {
         note('开发或验证中断，请查看任务及命令记录。')
       }
     } finally {
@@ -174,11 +184,14 @@ export function createDevelopment(db: Database, options: DevelopmentOptions) {
       const round = proposals.requireRound(id)
       proposals.assertApproved(id, round.proposalVersion)
       if (round.runState !== 'active' || !['planning', 'developing', 'testing'].includes(round.stage)) return
-      const run = execute(round)
+      const control = new RunControl()
+      controls.set(id, control)
+      const run = execute(round, control)
       active.set(id, run)
-      try { await run } finally { active.delete(id) }
+      try { await run } finally { active.delete(id); controls.delete(id) }
     },
     waitForIdle(id: string) { return active.get(id) ?? Promise.resolve() },
     isActive(id: string) { return active.has(id) },
+    requestDrain(id: string) { controls.get(id)?.requestDrain('用户请求暂停') },
   }
 }

@@ -208,6 +208,8 @@ expect(getDelivery(roundId).tests).not.toContainEqual(expect.objectContaining({ 
 
 ### 任务 8：暂停、继续、修正与重启恢复
 
+实测接口为 `agent.graph.invoke(state, { control })`。编译图接收 `RunControl`，在当前图边界排空。审批线程与工作台轮次保持一致，恢复时先核查命令和文件状态。
+
 **文件：**新建 `src/server/control.ts`、`src/server/control.test.ts`；修改工作流、执行器、事件和 API。
 
 **接口：**`requestPause(roundId: string): Promise<void>`；`resumePaused(roundId: string): Promise<void>`；`submitCorrection(roundId: string, text: string): Promise<void>`；`reconcileAtStartup(): Promise<void>`。
@@ -219,9 +221,9 @@ await pauseFinished;
 expect(getRound(roundId).runState).toBe("paused");
 ```
 
-- [ ] **步骤 1：测试 Agent 工作期间和子进程命令运行期间的暂停。**只有到达安全边界后，状态才从 `active → pausing → paused`。取消的命令在核查前记为 `unknown`；重启时发现未结束的运行并如实报告，不宣称成功。改变范围的修正使批准失效，并返回 `awaiting_approval`。
-- [ ] **步骤 2：运行本任务测试，确认尚未实现时会失败。**使用任务 1 已验证的 LangGraph 排空/取消接口。立即持久化修正事件；必要时停止归工作台管理的进程树；启动时核对命令和预览记录；检查未知结果后恢复同一线程。
-- [ ] **步骤 3：添加暂停、继续和修正的 API 路由，重复请求须幂等。**若命令仍在停止，返回明确状态。运行本任务测试及重启集成测试，然后提交。
+- [x] **步骤 1：测试 Agent 工作期间和子进程命令运行期间的暂停。**只有到达安全边界后，状态才从 `active → pausing → paused`。取消的命令在核查前记为 `unknown`；重启时发现未结束的运行并如实报告，不宣称成功。改变范围的修正使批准失效，并返回 `awaiting_approval`。
+- [x] **步骤 2：运行本任务测试，确认尚未实现时会失败。**使用任务 1 已验证的 LangGraph 排空/取消接口。立即持久化修正事件；必要时停止归工作台管理的进程树；启动时核对命令和预览记录；检查未知结果后恢复同一线程。
+- [x] **步骤 3：添加暂停、继续和修正的 API 路由，重复请求须幂等。**若命令仍在停止，返回明确状态。运行本任务测试及重启集成测试，然后提交。
 
 ### 任务 9：浏览器工作台、批准与预览
 

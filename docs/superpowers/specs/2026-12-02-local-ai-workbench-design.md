@@ -58,6 +58,8 @@ V1 轮次流程：
 
 开发中的用户纠正先写入事件记录，在下一个安全边界由主 Agent 处理。若改变已确认范围，暂停受影响任务、更新方案版本并重新取得确认。LangGraph.js 的具体排空/暂停 API 和中断恢复时的重放行为，需在集成验证中确认。
 
+任务 8 验证了当前 SDK 的排空接口。`ReactAgent.invoke` 的公开参数类型不含 `control`，工作台通过 `agent.graph.invoke` 传入 `RunControl`，并等待编译图在安全边界返回。重启采用同一轮次和检查点线程，通过已落盘的阶段、命令与文件状态决定后续步骤。无法验证归属的存活 PID 保留为待核查。
+
 ## 4. 文件与执行
 
 文件后端计划使用 Deep Agents 的 `CompositeBackend`：默认路由采用 `StateBackend` 保存内部草稿，`/workspace/` 路由采用 `FilesystemBackend`，并以 `virtualMode` 映射到用户选择的本地项目目录。这是已选定、但尚待 SDK 探测验证的组合；若接口不支持，须先修订设计和实施计划。Windows 路径、符号链接及目录联接点行为也须验证。工作台在创建项目时验证目标目录为空；方案确认前不授予开发 Agent 写入该目录的权限。
