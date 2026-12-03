@@ -11,6 +11,8 @@ import type { ServerResponse } from 'node:http'
 import type { ActivityEvent } from '../shared/types'
 import { createProposalStore } from './proposals'
 import { createWorkflow } from './workflow'
+import { createChat } from './chat'
+import type { DesignAgent } from './agents'
 
 export interface ApiDependencies {
   port: number
@@ -18,6 +20,7 @@ export interface ApiDependencies {
   webRoot?: string
   db?: Database
   pickFolder?: FolderPicker
+  design?: DesignAgent
 }
 
 const projectInput = z.object({
@@ -66,6 +69,7 @@ export function buildApi(deps: ApiDependencies) {
     const events = createEventStore(deps.db)
     const proposals = createProposalStore(deps.db)
     const workflow = createWorkflow(deps.db)
+    const chat = createChat(deps.db, workflow, deps.design)
     const streams = new Set<ServerResponse>()
     app.addHook('preClose', async () => {
       for (const stream of streams) stream.end()
@@ -91,6 +95,12 @@ export function buildApi(deps: ApiDependencies) {
     })
     app.post('/api/folders/select', async () => ({ path: await (deps.pickFolder ?? pickWindowsFolder)() }))
     app.get<{ Params: { id: string } }>('/api/rounds/:id/proposals', async req => proposals.listProposals(req.params.id))
+    app.get<{ Params: { id: string } }>('/api/rounds/:id/messages', async req => chat.listMessages(req.params.id))
+    app.post<{ Params: { id: string } }>('/api/rounds/:id/messages', async req => {
+      const result = z.object({ text: z.string().trim().min(1).max(10000) }).safeParse(req.body)
+      if (!result.success) throw new ProjectError('INVALID_MESSAGE', '请输入有效的消息。')
+      return chat.sendUserMessage(req.params.id, result.data.text)
+    })
     app.post<{ Params: { id: string; version: string } }>('/api/rounds/:id/proposals/:version/approve', async req => {
       return workflow.resumeRound(req.params.id, { kind: 'approve', version: eventCursor(req.params.version) })
     })

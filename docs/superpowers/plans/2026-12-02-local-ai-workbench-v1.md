@@ -164,10 +164,10 @@ expect(listEvents(roundId).filter(event => event.kind === "agent_status")
   .every(event => ["main", "design", "development", "test"].includes(String(event.payload.role)))).toBe(true);
 ```
 
-- [ ] **步骤 1：使用假模型编写测试。**一句话想法应引出澄清回复；获取足够回答后生成带版本号的方案。Agent 状态事件包含角色、任务、状态和结果。模型出错时进入 `needs_user` 并给出可操作的信息，不得虚构方案。
-- [ ] **步骤 2：运行本任务测试，确认尚未实现时会失败。**通过中转服务集成 `ChatOpenAI`，创建固定的 Deep Agents 角色。仅使用任务 1 已验证的 SDK 能力；若 Deep Agents 默认创建通用子 Agent，应明确禁用或映射它，避免 UI 中出现原因不明的第五个角色。
-- [ ] **步骤 3：添加 `POST /api/rounds/:id/messages`、对话持久化和 `GET /api/rounds/:id/messages`。**后端会向配置的中转服务发送任务所需的项目上下文；首次提交前在 UI 中说明这一点。凭据仅保留在后端。
-- [ ] **步骤 4：运行测试，并使用临时项目按需执行真实中转服务冒烟测试。**检查 HTTP 响应、事件、数据库导出和项目目录中均无 API Key。提交本任务。
+- [x] **步骤 1：使用假模型编写测试。**一句话想法应引出澄清回复；获取足够回答后生成带版本号的方案。Agent 状态事件包含角色、任务、状态和结果。模型出错时进入 `needs_user` 并给出可操作的信息，不得虚构方案。
+- [x] **步骤 2：运行本任务测试，确认尚未实现时会失败。**通过中转服务集成 `ChatOpenAI`，创建固定的 Deep Agents 角色。仅使用任务 1 已验证的 SDK 能力；若 Deep Agents 默认创建通用子 Agent，应明确禁用或映射它，避免 UI 中出现原因不明的第五个角色。
+- [x] **步骤 3：添加 `POST /api/rounds/:id/messages`、对话持久化和 `GET /api/rounds/:id/messages`。**后端会向配置的中转服务发送任务所需的项目上下文；首次提交前在 UI 中说明这一点。凭据仅保留在后端。
+- [x] **步骤 4：运行测试，并使用临时项目按需执行真实中转服务冒烟测试。**检查 HTTP 响应、事件、数据库导出和项目目录中均无 API Key。提交本任务。
 
 ### 任务 6：固定的生成应用模板与受控命令执行器
 

@@ -2,11 +2,13 @@ import { buildApi } from './api'
 import { ConfigError, loadConfig } from './config'
 import { join } from 'node:path'
 import { openDatabase } from './db'
+import { createModel } from './model'
+import { createDesignAgent } from './agents'
 
 try {
   const config = loadConfig(process.env)
   const db = openDatabase(join(config.dataDir, 'workbench.sqlite'))
-  const app = buildApi({ port: config.port, webRoot: 'dist/web', db })
+  const app = buildApi({ port: config.port, webRoot: 'dist/web', db, design: createDesignAgent(createModel(config)) })
   app.addHook('onClose', async () => db.close())
   const url = await app.listen({ host: '127.0.0.1', port: config.port }).catch(async error => {
     await app.close()

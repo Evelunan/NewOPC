@@ -41,3 +41,11 @@ export interface Proposal {
 }
 
 export type Decision = { kind: 'approve'; version: number } | { kind: 'revise'; feedback: string }
+
+export interface ChatMessage {
+  id: number
+  roundId: string
+  role: 'user' | 'assistant'
+  text: string
+  createdAt: string
+}

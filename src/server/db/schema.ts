@@ -48,6 +48,15 @@ const migrations = [`
     PRIMARY KEY (round_id, version),
     FOREIGN KEY (round_id, version) REFERENCES proposals(round_id, version)
   );
+`, `
+  CREATE TABLE messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    round_id TEXT NOT NULL REFERENCES rounds(id),
+    role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
+    text TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX messages_by_round ON messages(round_id, id);
 `]
 
 export function migrate(db: Database) {

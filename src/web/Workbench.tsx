@@ -47,6 +47,7 @@ export function Workbench({ projectId }: { projectId: string }) {
       <div><h1>{project.name}</h1><p className="path">{project.root}</p></div>
       {round && <span className="stage">{stageLabel[round.stage]}</span>}
     </header>}
+    {project && <p className="muted">发送消息时，工作台会将消息和处理任务所需的项目上下文发送给你配置的模型服务。</p>}
     <section className="paper" aria-labelledby="activity-heading">
       <div className="activity-head"><h2 id="activity-heading">最近活动</h2><span role="status" className="muted">{status}</span></div>
       {events.length === 0 && <p className="muted">暂无活动记录。</p>}
