@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { buildApi } from '../../src/server/api'
 import { openDatabase } from '../../src/server/db'
-import { createRunner } from '../../src/server/runner'
+import { createRunner } from '../../src/server/runtime/runner'
 
 test('Windows 工作台完整流程、预览重启及下一轮', async ({ page, context }, testInfo) => {
   const temp = await mkdtemp(join(tmpdir(), 'opc-e2e-'))

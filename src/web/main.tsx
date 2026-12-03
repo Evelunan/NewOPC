@@ -1,6 +1,6 @@
 import { createRoot } from 'react-dom/client'
-import { ProjectList } from './ProjectList'
-import { Workbench } from './Workbench'
+import { ProjectList } from './projects/ProjectList'
+import { Workbench } from './workbench/Workbench'
 import './styles.css'
 
 const projectId = new URLSearchParams(location.search).get('project')

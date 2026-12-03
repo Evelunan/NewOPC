@@ -3,9 +3,9 @@ import { ConfigError, loadConfig } from './config'
 import { join } from 'node:path'
 import { spawn } from 'node:child_process'
 import { openDatabase } from './db'
-import { createModel } from './model'
-import { createAgents, createChatAgent } from './agents'
-import { createRunner } from './runner'
+import { createModel } from './ai/model'
+import { createAgents, createChatAgent } from './ai/agents'
+import { createRunner } from './runtime/runner'
 
 try {
   const config = loadConfig(process.env)

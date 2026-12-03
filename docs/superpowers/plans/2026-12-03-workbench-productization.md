@@ -10,6 +10,6 @@
 
 ## 工作台界面
 
-- [x] 在 `src/web/Workbench.test.tsx` 验证方案标题和列表按 Markdown 渲染，模型返回的 HTML 按文本处理。
-- [x] 改造 `ProjectList.tsx`、`Workbench.tsx`、`Chat.tsx`、`Proposal.tsx` 和 `styles.css`。项目首页保留创建表单和选目录流程。项目页突出当前阶段和操作，对话位置稳定，任务和详细记录随阶段展示。窄屏提供对话、进度与成果切换。
+- [x] 在 [`Workbench.test.tsx`](../../../src/web/workbench/Workbench.test.tsx) 验证方案标题和列表按 Markdown 渲染，模型返回的 HTML 按文本处理。
+- [x] 改造[项目首页](../../../src/web/projects/ProjectList.tsx)、[工作台组件](../../../src/web/workbench/)和[样式](../../../src/web/styles.css)。项目首页保留创建表单和选目录流程。项目页突出当前阶段和操作，对话位置稳定，任务和详细记录随阶段展示。窄屏提供对话、进度与成果切换。
 - [x] 跑单元测试、类型检查、构建和 Windows Edge 端到端流程。保存项目列表、方案批准、交付验收和窄屏截图，并核对键盘操作与横向溢出。
