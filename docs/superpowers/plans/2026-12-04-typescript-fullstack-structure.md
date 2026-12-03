@@ -142,4 +142,4 @@ Run `git diff --check`, inspect `git status --short`, and review the changed fil
 
 Stage only the files listed in this plan and review `git diff --cached`. Commit with `refactor: 按资源拆分服务端路由` after all required verification passes. If Git index writes remain unavailable, record the exact command and error in `docs/实施状态.md`, leave the verified worktree intact, and report the pending commit.
 
-Execution status: Staged only the 11 task files, reviewed `git diff --cached`, and confirmed `git diff --cached --check` passed. Commit `33889bb` (`refactor: 按资源拆分服务端路由`).
+Execution status: Staged only the 11 task files, reviewed `git diff --cached`, and confirmed `git diff --cached --check` passed. Commit `58f5460` (`refactor: 按资源拆分服务端路由`).
