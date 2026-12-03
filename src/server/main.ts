@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { spawn } from 'node:child_process'
 import { openDatabase } from './db'
 import { createModel } from './model'
-import { createAgents, createDesignAgent } from './agents'
+import { createAgents, createChatAgent } from './agents'
 import { createRunner } from './runner'
 
 try {
@@ -13,11 +13,11 @@ try {
   const model = createModel(config)
   const redact = (value: string) => value.replaceAll(config.apiKey, '[已隐藏]').replaceAll(config.baseUrl, '[已隐藏]')
   const runner = createRunner(db, { redact })
-  const design = createDesignAgent(model)
+  const chatAgent = createChatAgent(model)
   const app = buildApi({
     port: config.port, webRoot: 'dist/web', db,
-    design: async input => {
-      const result = await design(input)
+    chatAgent: async (input, report) => {
+      const result = await chatAgent(input, report)
       return { reply: redact(result.reply), proposal: result.proposal && redact(result.proposal) }
     },
     development: { runner, agents: context => createAgents(model, context), redact },

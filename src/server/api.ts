@@ -12,7 +12,7 @@ import type { ActivityEvent } from '../shared/types'
 import { createProposalStore } from './proposals'
 import { createWorkflow } from './workflow'
 import { createChat } from './chat'
-import type { DesignAgent } from './agents'
+import type { ChatAgent } from './agents'
 import { createDevelopment, type DevelopmentOptions } from './tasks'
 import { createControl } from './control'
 import { createPreview } from './preview'
@@ -24,7 +24,7 @@ export interface ApiDependencies {
   webRoot?: string
   db?: Database
   pickFolder?: FolderPicker
-  design?: DesignAgent
+  chatAgent?: ChatAgent
   development?: DevelopmentOptions
 }
 
@@ -75,7 +75,7 @@ export function buildApi(deps: ApiDependencies) {
     const proposals = createProposalStore(deps.db)
     const workflow = createWorkflow(deps.db)
     const acceptance = createAcceptance(deps.db)
-    const chat = createChat(deps.db, workflow, deps.design)
+    const chat = createChat(deps.db, workflow, deps.chatAgent)
     const development = deps.development && createDevelopment(deps.db, deps.development)
     const control = development && deps.development && createControl(deps.db, {
       development, runner: deps.development.runner, workflow,

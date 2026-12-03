@@ -29,6 +29,15 @@ it('任务面板显示角色、任务、阻塞原因和真正的暂停状态', (
   expect(screen.getByText('已暂停')).toBeTruthy()
 })
 
+it('历史记录中的设计澄清显示等待补充', () => {
+  const event = { id: 1, roundId: 'r', kind: 'agent_status', createdAt: proposal.createdAt,
+    payload: { role: 'design', task: 'clarify', status: 'completed', message: '设计 Agent 需要进一步澄清' } }
+  render(<TaskBoard events={[event]} runState="active" />)
+  expect(screen.getByText('等待补充')).toBeTruthy()
+  expect(screen.getByText('需求澄清')).toBeTruthy()
+  expect(screen.queryByText('已完成')).toBeNull()
+})
+
 it('分别显示失败与未运行的测试，仅在预览就绪时提供链接', () => {
   const { rerender } = render(<Preview ready={false} url={null} />)
   expect(screen.queryByRole('link', { name: '打开预览' })).toBeNull()

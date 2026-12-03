@@ -18,9 +18,15 @@ test('Windows 工作台完整流程、预览重启及下一轮', async ({ page, 
   const runner = createRunner(db)
   const invoke = async () => ({ summary: '确定性测试任务完成', artifactPaths: [] })
   const app = buildApi({ port: 0, db, webRoot: 'dist/web', pickFolder: async () => root,
-    design: async input => input.messages.length === 1 && !input.previousApproved ?
-      { reply: '笔记需要支持什么操作？' } :
-      { reply: '请确认方案。', proposal: '# 笔记\n' + input.messages.at(-1)?.text },
+    chatAgent: async (input, report) => {
+      report('running')
+      if (input.messages.length === 1 && !input.previousApproved) {
+        report('waiting')
+        return { reply: '笔记需要支持什么操作？' }
+      }
+      report('completed')
+      return { reply: '请确认方案。', proposal: '# 笔记\n' + input.messages.at(-1)?.text }
+    },
     development: { runner, agents: ({ roundId }) => ({
       main: { invoke }, design: { invoke }, test: { invoke },
       development: { invoke: async ({ control }) => {
@@ -51,6 +57,9 @@ test('Windows 工作台完整流程、预览重启及下一轮', async ({ page, 
     }
     await send('保存本地笔记')
     await expect(page.getByText('笔记需要支持什么操作？')).toBeVisible()
+    const tasks = page.getByRole('region', { name: '任务进度' })
+    await expect(tasks.getByRole('listitem').filter({ hasText: '主 Agent' })).toContainText('等待补充')
+    await expect(tasks.getByRole('listitem').filter({ hasText: '设计 Agent' })).toContainText('等待补充')
     await send('可以新增和修改')
     await expect(page.getByRole('button', { name: '批准第 1 版方案' })).toBeVisible()
     await send('也可以删除')
