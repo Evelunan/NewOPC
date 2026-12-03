@@ -3,12 +3,24 @@ import { ConfigError, loadConfig } from './config'
 import { join } from 'node:path'
 import { openDatabase } from './db'
 import { createModel } from './model'
-import { createDesignAgent } from './agents'
+import { createAgents, createDesignAgent } from './agents'
+import { createRunner } from './runner'
 
 try {
   const config = loadConfig(process.env)
   const db = openDatabase(join(config.dataDir, 'workbench.sqlite'))
-  const app = buildApi({ port: config.port, webRoot: 'dist/web', db, design: createDesignAgent(createModel(config)) })
+  const model = createModel(config)
+  const redact = (value: string) => value.replaceAll(config.apiKey, '[已隐藏]').replaceAll(config.baseUrl, '[已隐藏]')
+  const runner = createRunner(db, { redact })
+  const design = createDesignAgent(model)
+  const app = buildApi({
+    port: config.port, webRoot: 'dist/web', db,
+    design: async input => {
+      const result = await design(input)
+      return { reply: redact(result.reply), proposal: result.proposal && redact(result.proposal) }
+    },
+    development: { runner, agents: context => createAgents(model, context), redact },
+  })
   app.addHook('onClose', async () => db.close())
   const url = await app.listen({ host: '127.0.0.1', port: config.port }).catch(async error => {
     await app.close()

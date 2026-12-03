@@ -13,6 +13,7 @@ import { createProposalStore } from './proposals'
 import { createWorkflow } from './workflow'
 import { createChat } from './chat'
 import type { DesignAgent } from './agents'
+import { createDevelopment, type DevelopmentOptions } from './tasks'
 
 export interface ApiDependencies {
   port: number
@@ -21,6 +22,7 @@ export interface ApiDependencies {
   db?: Database
   pickFolder?: FolderPicker
   design?: DesignAgent
+  development?: DevelopmentOptions
 }
 
 const projectInput = z.object({
@@ -70,6 +72,7 @@ export function buildApi(deps: ApiDependencies) {
     const proposals = createProposalStore(deps.db)
     const workflow = createWorkflow(deps.db)
     const chat = createChat(deps.db, workflow, deps.design)
+    const development = deps.development && createDevelopment(deps.db, deps.development)
     const streams = new Set<ServerResponse>()
     app.addHook('preClose', async () => {
       for (const stream of streams) stream.end()
@@ -102,8 +105,26 @@ export function buildApi(deps: ApiDependencies) {
       return chat.sendUserMessage(req.params.id, result.data.text)
     })
     app.post<{ Params: { id: string; version: string } }>('/api/rounds/:id/proposals/:version/approve', async req => {
-      return workflow.resumeRound(req.params.id, { kind: 'approve', version: eventCursor(req.params.version) })
+      const approved = await workflow.resumeRound(req.params.id, { kind: 'approve', version: eventCursor(req.params.version) })
+      if (development && approved.stage === 'planning') {
+        void development.startDevelopment(approved.id).catch(() => {
+          deps.db!.prepare("UPDATE rounds SET run_state = 'needs_user' WHERE id = ?").run(approved.id)
+          events.appendEvent(approved.id, 'development_blocked', { message: '无法启动开发，请检查项目目录。' })
+        })
+      }
+      return approved
     })
+    if (development && deps.development) {
+      const { runner } = deps.development
+      app.get<{ Params: { id: string } }>('/api/rounds/:id/delivery', async req => {
+        requireRound(req.params.id)
+        return development.delivery.getDelivery(req.params.id)
+      })
+      app.get<{ Params: { id: string; runId: string } }>('/api/rounds/:id/commands/:runId', async req => {
+        requireRound(req.params.id)
+        return { output: runner.getOutput(req.params.id, req.params.runId) }
+      })
+    }
     app.get<{ Params: { id: string }; Querystring: { after?: string } }>('/api/rounds/:id/events', async req => {
       requireRound(req.params.id)
       return events.listEvents(req.params.id, eventCursor(req.query.after))

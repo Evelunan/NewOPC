@@ -61,3 +61,18 @@ export interface CommandResult {
   outcome: CommandStatus
   outputRef: string
 }
+
+export type TestStatus = 'passed' | 'failed' | 'skipped' | 'not_run' | 'unknown'
+export interface TestResult {
+  name: string
+  status: TestStatus
+  reason?: string
+  runId?: string
+}
+export interface DeliverySummary {
+  changedFiles: string[]
+  commands: CommandResult[]
+  tests: TestResult[]
+  knownIssues: string[]
+  previewReady: boolean
+}

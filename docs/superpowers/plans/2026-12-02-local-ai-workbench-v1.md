@@ -199,10 +199,10 @@ expect(getDelivery(roundId).tests).toContainEqual(expect.objectContaining({ stat
 expect(getDelivery(roundId).tests).not.toContainEqual(expect.objectContaining({ status: "passed" }));
 ```
 
-- [ ] **步骤 1：模拟成功与失败路径并编写测试。**批准后进入规划和开发；记录每个命令的结果；测试失败时创建次数受限的修复任务；未解决的失败进入 `needs_user`，或带明确已知问题进入 `awaiting_acceptance`，绝不标为 `passed`。未运行的测试标为 `not_run`。
-- [ ] **步骤 2：运行本任务测试，确认尚未实现时会失败。**将开发 Agent、测试 Agent、任务记录和执行器接入 `planning → developing → testing ↔ repair → awaiting_acceptance`。同一失败测试特征最多修复两次，并在结果中显示上限。
-- [ ] **步骤 3：通过任务前后的真实项目目录快照记录文件变化。**展示变更路径与摘要；原始命令输出可按运行 ID 查询，避免塞满 Graph 状态或 SSE。只有预览命令成功且经过验证，才标记预览就绪。
-- [ ] **步骤 4：运行测试、类型检查，并在一次性目录中通过真实中转服务端到端生成一个简单笔记应用。**检查生成应用的 CRUD 持久化和测试输出。提交本任务。
+- [x] **步骤 1：模拟成功与失败路径并编写测试。**批准后进入规划和开发；记录每个命令的结果；测试失败时创建次数受限的修复任务；未解决的失败进入 `needs_user`，或带明确已知问题进入 `awaiting_acceptance`，绝不标为 `passed`。未运行的测试标为 `not_run`。
+- [x] **步骤 2：运行本任务测试，确认尚未实现时会失败。**将开发 Agent、测试 Agent、任务记录和执行器接入 `planning → developing → testing ↔ repair → awaiting_acceptance`。同一失败测试特征最多修复两次，并在结果中显示上限。
+- [x] **步骤 3：通过任务前后的真实项目目录快照记录文件变化。**展示变更路径与摘要；原始命令输出可按运行 ID 查询，避免塞满 Graph 状态或 SSE。只有预览命令成功且经过验证，才标记预览就绪。
+- [x] **步骤 4：运行测试、类型检查，并在一次性目录中通过真实中转服务端到端生成一个简单笔记应用。**检查生成应用的 CRUD 持久化和测试输出。提交本任务。
 
 ## 里程碑 3：过程控制、预览与交付
 

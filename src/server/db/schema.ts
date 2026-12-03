@@ -70,6 +70,17 @@ const migrations = [`
     output TEXT NOT NULL DEFAULT ''
   );
   CREATE INDEX commands_by_round ON command_runs(round_id);
+`, `
+  ALTER TABLE rounds ADD COLUMN changed_files TEXT NOT NULL DEFAULT '[]';
+  ALTER TABLE rounds ADD COLUMN known_issues TEXT NOT NULL DEFAULT '[]';
+  CREATE TABLE test_results (
+    round_id TEXT NOT NULL REFERENCES rounds(id),
+    name TEXT NOT NULL,
+    status TEXT NOT NULL,
+    reason TEXT,
+    run_id TEXT REFERENCES command_runs(id),
+    PRIMARY KEY (round_id, name)
+  );
 `]
 
 export function migrate(db: Database) {
