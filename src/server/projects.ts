@@ -84,6 +84,13 @@ export function createProjectStore(db: Database) {
         FROM rounds WHERE project_id = ? ORDER BY created_at DESC, rowid DESC
       `).all(projectId)
     },
+    getRound(id: string) {
+      return db.prepare<[string], Round>(`
+        SELECT id, project_id AS projectId, thread_id AS threadId, stage, run_state AS runState,
+          proposal_version AS proposalVersion, approved_version AS approvedVersion
+        FROM rounds WHERE id = ?
+      `).get(id) ?? null
+    },
     getRoundIdea(id: string) {
       return db.prepare<[string], { idea: string }>('SELECT idea FROM rounds WHERE id = ?').get(id)?.idea ?? null
     },

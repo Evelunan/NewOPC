@@ -33,6 +33,21 @@ const migrations = [`
     INSERT INTO events (round_id, kind, payload, created_at)
       VALUES (NEW.id, 'round_created', '{"message":"已创建开发轮次"}', NEW.created_at);
   END;
+`, `
+  CREATE TABLE proposals (
+    round_id TEXT NOT NULL REFERENCES rounds(id),
+    version INTEGER NOT NULL,
+    markdown TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (round_id, version)
+  );
+  CREATE TABLE approvals (
+    round_id TEXT NOT NULL,
+    version INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (round_id, version),
+    FOREIGN KEY (round_id, version) REFERENCES proposals(round_id, version)
+  );
 `]
 
 export function migrate(db: Database) {

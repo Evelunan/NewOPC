@@ -144,10 +144,10 @@ const second = saveProposal(roundId, "Version two");
 expect(() => assertApproved(roundId, second.version)).toThrow("APPROVAL_REQUIRED");
 ```
 
-- [ ] **步骤 1：测试版本 1 的批准、拒绝过期版本、修改后批准失效，以及批准前禁止开发和调用相关工具。**测试带检查点的 `interrupt()` 在重启后仍返回同一轮次。
-- [ ] **步骤 2：运行本任务测试，确认尚未实现时会失败。**添加 `proposals` 和 `approvals` 表；为每轮设置稳定的 Graph `thread_id`，并持久化所选方案版本。
-- [ ] **步骤 3：实现 Graph 阶段 `clarifying → awaiting_approval → planning`。**批准节点在中断前不写入项目文件。`POST /api/rounds/:id/proposals/:version/approve` 在事务中比较版本；修改方案会生成新版本并清除已有批准。进入开发阶段及每个可写入项目的工具边界都调用 `assertApproved`。
-- [ ] **步骤 4：运行本任务测试、类型检查和构建。**检查所选项目目录，确认澄清与批准期间一直为空。提交本任务。
+- [x] **步骤 1：测试版本 1 的批准、拒绝过期版本、修改后批准失效，以及批准前禁止开发和调用相关工具。**测试带检查点的 `interrupt()` 在重启后仍返回同一轮次。
+- [x] **步骤 2：运行本任务测试，确认尚未实现时会失败。**添加 `proposals` 和 `approvals` 表；为每轮设置稳定的 Graph `thread_id`，并持久化所选方案版本。
+- [x] **步骤 3：实现 Graph 阶段 `clarifying → awaiting_approval → planning`。**批准节点在中断前不写入项目文件。`POST /api/rounds/:id/proposals/:version/approve` 在事务中比较版本；修改方案会生成新版本并清除已有批准。进入开发阶段及每个可写入项目的工具边界都调用 `assertApproved`。
+- [x] **步骤 4：运行本任务测试、类型检查和构建。**检查所选项目目录，确认澄清与批准期间一直为空。提交本任务。
 
 ### 任务 5：模型、设计 Agent 与固定角色
 

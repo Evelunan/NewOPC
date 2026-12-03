@@ -9,6 +9,8 @@ import { createProjectStore, ProjectError } from './projects'
 import { createEventStore } from './events'
 import type { ServerResponse } from 'node:http'
 import type { ActivityEvent } from '../shared/types'
+import { createProposalStore } from './proposals'
+import { createWorkflow } from './workflow'
 
 export interface ApiDependencies {
   port: number
@@ -62,12 +64,14 @@ export function buildApi(deps: ApiDependencies) {
   if (deps.db) {
     const projects = createProjectStore(deps.db)
     const events = createEventStore(deps.db)
+    const proposals = createProposalStore(deps.db)
+    const workflow = createWorkflow(deps.db)
     const streams = new Set<ServerResponse>()
     app.addHook('preClose', async () => {
       for (const stream of streams) stream.end()
     })
     function requireRound(id: string) {
-      if (projects.getRoundIdea(id) === null) throw new ProjectError('ROUND_NOT_FOUND', '找不到此开发轮次。', 404)
+      proposals.requireRound(id)
     }
     function requireProject(id: string) {
       const project = projects.getProject(id)
@@ -86,6 +90,10 @@ export function buildApi(deps: ApiDependencies) {
       return projects.listRounds(req.params.id)
     })
     app.post('/api/folders/select', async () => ({ path: await (deps.pickFolder ?? pickWindowsFolder)() }))
+    app.get<{ Params: { id: string } }>('/api/rounds/:id/proposals', async req => proposals.listProposals(req.params.id))
+    app.post<{ Params: { id: string; version: string } }>('/api/rounds/:id/proposals/:version/approve', async req => {
+      return workflow.resumeRound(req.params.id, { kind: 'approve', version: eventCursor(req.params.version) })
+    })
     app.get<{ Params: { id: string }; Querystring: { after?: string } }>('/api/rounds/:id/events', async req => {
       requireRound(req.params.id)
       return events.listEvents(req.params.id, eventCursor(req.query.after))

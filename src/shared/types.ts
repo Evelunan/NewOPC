@@ -32,3 +32,12 @@ export interface ActivityEvent {
   payload: Record<string, unknown>
   createdAt: string
 }
+
+export interface Proposal {
+  roundId: string
+  version: number
+  markdown: string
+  createdAt: string
+}
+
+export type Decision = { kind: 'approve'; version: number } | { kind: 'revise'; feedback: string }
