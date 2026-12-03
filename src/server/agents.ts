@@ -21,6 +21,8 @@ export interface DesignConversation {
   idea: string
   messages: ChatMessage[]
   currentProposal: string | null
+  previousApproved?: string | null
+  existingFiles?: string[]
 }
 export type DesignAgent = (input: DesignConversation) => Promise<{ reply: string; proposal?: string }>
 
@@ -86,7 +88,11 @@ export function createAgents(model: ChatOpenAI, workspace?: WorkspaceAgentOption
     return {
       async invoke(input: { taskId: string; instruction: string; control?: RunControl }) {
         const state = { messages: [{ role: 'user' as const, content: input.instruction }] }
-        const config = { recursionLimit: 12, signal: AbortSignal.timeout(120000) }
+        const editsWorkspace = role === 'development' || role === 'test'
+        const config = {
+          recursionLimit: editsWorkspace ? 48 : 20,
+          signal: AbortSignal.timeout(editsWorkspace ? 240000 : 120000),
+        }
         const result = input.control ?
           await agent.graph.invoke(state, { ...config, control: input.control }) : await agent.invoke(state, config)
         const summary = result.messages.at(-1)?.text.trim()

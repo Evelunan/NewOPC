@@ -1,6 +1,7 @@
 import { buildApi } from './api'
 import { ConfigError, loadConfig } from './config'
 import { join } from 'node:path'
+import { spawn } from 'node:child_process'
 import { openDatabase } from './db'
 import { createModel } from './model'
 import { createAgents, createDesignAgent } from './agents'
@@ -27,6 +28,15 @@ try {
     throw error
   })
   console.log('本地工作台已启动', url)
+  if (process.argv.includes('--open-browser') && process.platform === 'win32') {
+    const systemRoot = process.env.SystemRoot ?? 'C:\\Windows'
+    const browser = spawn(join(systemRoot, 'System32/rundll32.exe'), ['url.dll,FileProtocolHandler', url], {
+      stdio: 'ignore',
+      env: { SystemRoot: systemRoot, USERPROFILE: process.env.USERPROFILE, LOCALAPPDATA: process.env.LOCALAPPDATA },
+    })
+    browser.on('error', () => console.error('无法自动打开浏览器，请使用上方地址。'))
+    browser.unref()
+  }
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     process.once(signal, () => { void app.close() })
   }

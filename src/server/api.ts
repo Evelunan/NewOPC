@@ -16,6 +16,7 @@ import type { DesignAgent } from './agents'
 import { createDevelopment, type DevelopmentOptions } from './tasks'
 import { createControl } from './control'
 import { createPreview } from './preview'
+import { createAcceptance } from './acceptance'
 
 export interface ApiDependencies {
   port: number
@@ -73,6 +74,7 @@ export function buildApi(deps: ApiDependencies) {
     const events = createEventStore(deps.db)
     const proposals = createProposalStore(deps.db)
     const workflow = createWorkflow(deps.db)
+    const acceptance = createAcceptance(deps.db)
     const chat = createChat(deps.db, workflow, deps.design)
     const development = deps.development && createDevelopment(deps.db, deps.development)
     const control = development && deps.development && createControl(deps.db, {
@@ -118,6 +120,12 @@ export function buildApi(deps: ApiDependencies) {
       requireProject(req.params.id)
       return projects.listRounds(req.params.id)
     })
+    app.post<{ Params: { id: string } }>('/api/projects/:id/rounds', async (req, reply) => {
+      const result = z.object({ idea: z.string().trim().min(1).max(10000) }).safeParse(req.body)
+      if (!result.success) throw new ProjectError('INVALID_MESSAGE', '请输入下一轮的开发想法。')
+      return reply.code(201).send(acceptance.startNextRound(req.params.id, result.data.idea))
+    })
+    app.post<{ Params: { id: string } }>('/api/rounds/:id/accept', async req => acceptance.acceptRound(req.params.id))
     app.post('/api/folders/select', async () => ({ path: await (deps.pickFolder ?? pickWindowsFolder)() }))
     app.get<{ Params: { id: string } }>('/api/rounds/:id/proposals', async req => proposals.listProposals(req.params.id))
     app.get<{ Params: { id: string } }>('/api/rounds/:id/messages', async req => chat.listMessages(req.params.id))

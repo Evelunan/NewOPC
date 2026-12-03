@@ -24,14 +24,17 @@ it('开发 Agent 使用真实受控工具声明，将文件写入批准的 Windo
         expect(names).toContain('write_file')
         expect(names).not.toContain('execute')
         expect(names).not.toContain('grep')
-        const first = requests++ === 0
+        const step = requests++
+        const call = step < 5
         return Response.json({
-          id: 'fixture', object: 'chat.completion', model: 'workbench-fixture', created: 1,
+          id: 'fixture_' + step, object: 'chat.completion', model: 'workbench-fixture', created: 1,
           choices: [{
-            index: 0, finish_reason: first ? 'tool_calls' : 'stop',
-            message: first ? {
-              role: 'assistant', content: null, tool_calls: [{ id: 'write', type: 'function', function: {
-                name: 'write_file', arguments: JSON.stringify({ file_path: '/workspace/fixture.txt', content: 'approved' }),
+            index: 0, finish_reason: call ? 'tool_calls' : 'stop',
+            message: call ? {
+              role: 'assistant', content: null, tool_calls: [{ id: 'call_' + step, type: 'function', function: {
+                name: step === 0 ? 'write_file' : 'read_file',
+                arguments: JSON.stringify(step === 0 ?
+                  { file_path: '/workspace/fixture.txt', content: 'approved' } : { file_path: '/workspace/fixture.txt' }),
               } }],
             } : { role: 'assistant', content: 'Saved.' },
           }],
@@ -41,7 +44,8 @@ it('开发 Agent 使用真实受控工具声明，将文件写入批准的 Windo
   })
   try {
     const agents = createAgents(model, { root, roundId: 'fixture', runner: createRunner(db), assertApproved: () => { approvals++ } })
-    await agents.development.invoke({ taskId: 'fixture', instruction: 'Write the fixture.' })
+    const result = await agents.development.invoke({ taskId: 'fixture', instruction: 'Write and verify the fixture.', control: new RunControl() })
+    expect(result.summary).toBe('Saved.')
     expect(await readFile(join(root, 'fixture.txt'), 'utf8')).toBe('approved')
     expect(approvals).toBeGreaterThan(0)
   } finally { db.close(); await rm(root, { recursive: true, force: true }) }

@@ -9,6 +9,7 @@ import { TaskBoard } from './TaskBoard'
 
 type RoundView = {
   round: Round
+  rounds: Round[]
   proposal?: Proposal
   messages: ChatMessage[]
   result: DeliverySummary
@@ -20,7 +21,7 @@ async function loadView(projectId: string, id: string): Promise<RoundView | null
     api.listRounds(projectId), api.proposals(id), api.messages(id), api.delivery(id), api.preview(id),
   ])
   const round = rounds.find(item => item.id === id)
-  return round ? { round, proposal: proposals.find(item => item.version === round.proposalVersion),
+  return round ? { round, rounds, proposal: proposals.find(item => item.version === round.proposalVersion),
     messages, result, preview } : null
 }
 
@@ -31,6 +32,9 @@ export function Workbench({ projectId }: { projectId: string }) {
   const [status, setStatus] = useState('正在连接…')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [nextIdea, setNextIdea] = useState('')
+  const selectedRound = new URLSearchParams(location.search).get('round')
+  const roundUrl = (id: string) => '?project=' + encodeURIComponent(projectId) + '&round=' + encodeURIComponent(id)
   useEffect(() => {
     let active = true
     let stream: EventSource | undefined
@@ -47,9 +51,10 @@ export function Workbench({ projectId }: { projectId: string }) {
     }
     async function connect() {
       try {
-        const [currentProject, [round]] = await Promise.all([
+        const [currentProject, rounds] = await Promise.all([
           api.getProject(projectId), api.listRounds(projectId),
         ])
+        const round = (selectedRound && rounds.find(item => item.id === selectedRound)) || rounds[0]
         if (!active) return
         setProject(currentProject)
         if (!round) {
@@ -72,7 +77,7 @@ export function Workbench({ projectId }: { projectId: string }) {
     }
     void connect()
     return () => { active = false; stream?.close(); window.clearTimeout(refreshTimer) }
-  }, [projectId])
+  }, [projectId, selectedRound])
 
   async function action(run: () => Promise<unknown>) {
     setError('')
@@ -96,6 +101,10 @@ export function Workbench({ projectId }: { projectId: string }) {
       {round && <span className="stage">{stageLabel[round.stage]}</span>}
     </header>}
     {view && round && <>
+      {view.rounds.length > 1 && <nav aria-label="开发轮次" className="toolbar">
+        {[...view.rounds].reverse().map((item, index) => <a key={item.id} href={roundUrl(item.id)}
+          aria-current={item.id === round.id ? 'page' : undefined}>第 {index + 1} 轮</a>)}
+      </nav>}
       <div className="workspace-columns">
         <div className="workspace-stack">
           <p className="muted">工作台会将消息和处理任务所需的项目上下文发送给你配置的模型服务。</p>
@@ -120,6 +129,22 @@ export function Workbench({ projectId }: { projectId: string }) {
             {view.preview.ready ?
               <button onClick={() => void action(() => api.stopPreview(round.id))} disabled={busy}>关闭预览</button> :
               <button onClick={() => void action(() => api.startPreview(round.id))} disabled={busy || round.runState !== 'active'}>启动预览</button>}
+          </section>}
+          {round.stage === 'awaiting_acceptance' && <section className="paper">
+            <h2>本轮验收</h2>
+            <button className="primary" disabled={busy || round.runState !== 'active'}
+              onClick={() => void action(() => api.accept(round.id))}>确认本轮验收</button>
+          </section>}
+          {round.stage === 'complete' && view.rounds[0]?.id === round.id && <section className="paper">
+            <h2>下一轮开发</h2>
+            <form onSubmit={event => {
+              event.preventDefault()
+              void action(async () => { location.assign(roundUrl((await api.startNextRound(projectId, nextIdea)).id)) })
+            }}>
+              <label htmlFor="next-idea">下一轮想法</label>
+              <textarea id="next-idea" required maxLength={10000} value={nextIdea} onChange={event => setNextIdea(event.target.value)} />
+              <button className="primary" disabled={busy || !nextIdea.trim()}>开启下一轮</button>
+            </form>
           </section>}
         </div>
       </div>

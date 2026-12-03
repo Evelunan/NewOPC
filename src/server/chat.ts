@@ -5,11 +5,15 @@ import { createEventStore } from './events'
 import { createProjectStore, ProjectError } from './projects'
 import { createProposalStore } from './proposals'
 import { createWorkflow } from './workflow'
+import { createAcceptance } from './acceptance'
+import { readdirSync } from 'node:fs'
+import { requireWorkspaceRoot } from './workspace'
 
 export function createChat(db: Database, workflow: ReturnType<typeof createWorkflow>, design?: DesignAgent) {
   const projects = createProjectStore(db)
   const proposals = createProposalStore(db)
   const events = createEventStore(db)
+  const acceptance = createAcceptance(db)
   const busy = new Set<string>()
   const insert = db.prepare('INSERT INTO messages (round_id, role, text, created_at) VALUES (?, ?, ?, ?)')
   const list = db.prepare<[string], ChatMessage>(`
@@ -52,7 +56,12 @@ export function createChat(db: Database, workflow: ReturnType<typeof createWorkf
         status(id, 'running', '设计 Agent 正在梳理你的需求')
         let result
         try {
-          result = await design({ idea, messages: list.all(id), currentProposal })
+          const previous = acceptance.previousApproved(id)
+          const root = projects.getProject(round.projectId)?.root
+          const existingFiles = previous && root ? readdirSync(requireWorkspaceRoot(root))
+            .filter(name => !/^\.|^node_modules$|^dist$|\.sqlite(?:-|$)/i.test(name)).slice(0, 100) : undefined
+          result = await design({ idea, messages: list.all(id), currentProposal,
+            previousApproved: previous?.markdown, existingFiles })
         } catch {
           const message = '模型没有完成回复。请检查模型连接，然后重新发送消息。'
           db.prepare("UPDATE rounds SET run_state = 'needs_user' WHERE id = ?").run(id)
