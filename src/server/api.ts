@@ -2,12 +2,24 @@ import Fastify from 'fastify'
 import { randomBytes } from 'node:crypto'
 import { resolve } from 'node:path'
 import fastifyStatic from '@fastify/static'
+import type { Database } from 'better-sqlite3'
+import { z } from 'zod'
+import { pickWindowsFolder, type FolderPicker } from './folder-picker'
+import { createProjectStore, ProjectError } from './projects'
 
 export interface ApiDependencies {
   port: number
   token?: string
   webRoot?: string
+  db?: Database
+  pickFolder?: FolderPicker
 }
+
+const projectInput = z.object({
+  name: z.string().trim().min(1).max(120),
+  root: z.string().min(1).max(32767),
+  idea: z.string().trim().min(1).max(10000),
+})
 
 export function buildApi(deps: ApiDependencies) {
   const app = Fastify({ logger: false })
@@ -28,6 +40,36 @@ export function buildApi(deps: ApiDependencies) {
   })
   app.get('/api/health', async () => ({ ok: true }))
   app.get('/api/session', async (_req, reply) => reply.header('Cache-Control', 'no-store').send({ token }))
+  app.setErrorHandler((error, _req, reply) => {
+    if (error instanceof ProjectError) {
+      return reply.code(error.statusCode).send({ code: error.code, message: error.message })
+    }
+    const statusCode = (error as { statusCode?: number }).statusCode
+    if (statusCode && statusCode >= 400 && statusCode < 500) {
+      return reply.code(statusCode).send({ code: 'INVALID_REQUEST', message: '请求格式有误，请检查后重试。' })
+    }
+    return reply.code(500).send({ code: 'INTERNAL_ERROR', message: '工作台遇到问题，请重试。' })
+  })
+  if (deps.db) {
+    const projects = createProjectStore(deps.db)
+    function requireProject(id: string) {
+      const project = projects.getProject(id)
+      if (!project) throw new ProjectError('PROJECT_NOT_FOUND', '找不到此项目。', 404)
+      return project
+    }
+    app.get('/api/projects', async () => projects.listProjects())
+    app.post('/api/projects', async (req, reply) => {
+      const result = projectInput.safeParse(req.body)
+      if (!result.success) throw new ProjectError('INVALID_PROJECT', '请检查项目名称、文件夹路径和项目想法。')
+      return reply.code(201).send(await projects.createProject(result.data))
+    })
+    app.get<{ Params: { id: string } }>('/api/projects/:id', async req => requireProject(req.params.id))
+    app.get<{ Params: { id: string } }>('/api/projects/:id/rounds', async req => {
+      requireProject(req.params.id)
+      return projects.listRounds(req.params.id)
+    })
+    app.post('/api/folders/select', async () => ({ path: await (deps.pickFolder ?? pickWindowsFolder)() }))
+  }
   if (deps.webRoot) app.register(fastifyStatic, { root: resolve(deps.webRoot) })
   return app
 }

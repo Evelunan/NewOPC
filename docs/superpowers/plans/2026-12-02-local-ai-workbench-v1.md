@@ -107,10 +107,10 @@ await expect(createProject({ name: "Notes", root: nonemptyDir, idea: "A notes ap
 expect(await readdir(nonemptyDir)).toEqual(["existing.txt"]);
 ```
 
-- [ ] **步骤 1：使用临时目录编写测试。**空目录成功；含一个文件的目录以 `DIRECTORY_NOT_EMPTY` 失败且内容保持不变；目录不存在、路径指向文件或目录已绑定其他项目时失败；重新打开数据库后，项目和轮次记录仍在。模拟文件夹选择器，断言取消选择不会创建项目。
-- [ ] **步骤 2：运行 `npm test -- src/server/projects.test.ts`，预期测试失败。**定义初始表结构，包含 `projects`、`rounds` 和迁移版本表。
-- [ ] **步骤 3：实现路径校验，并以单个事务创建项目和首轮。**插入前再次检查目录为空；不在所选目录中创建应用文件。添加 `POST /api/projects`、`GET /api/projects`、`GET /api/projects/:id` 和 `GET /api/projects/:id/rounds`。添加 `POST /api/folders/select`：仅由已认证的本地 UI 请求触发，通过 STA 模式下的 Windows PowerShell `FolderBrowserDialog` 选择文件夹；返回所选绝对路径或取消结果。创建项目时再次校验该路径。
-- [ ] **步骤 4：运行本任务测试、类型检查和构建。**通过 API 手动验证非空目录被拒绝。提交本任务文件。
+- [x] **步骤 1：使用临时目录编写测试。**空目录成功；含一个文件的目录以 `DIRECTORY_NOT_EMPTY` 失败且内容保持不变；目录不存在、路径指向文件或目录已绑定其他项目时失败；重新打开数据库后，项目和轮次记录仍在。模拟文件夹选择器，断言取消选择不会创建项目。
+- [x] **步骤 2：运行 `npm test -- src/server/projects.test.ts`，预期测试失败。**定义初始表结构，包含 `projects`、`rounds` 和迁移版本表。
+- [x] **步骤 3：实现路径校验，并以单个事务创建项目和首轮。**插入前再次检查目录为空；不在所选目录中创建应用文件。添加 `POST /api/projects`、`GET /api/projects`、`GET /api/projects/:id` 和 `GET /api/projects/:id/rounds`。添加 `POST /api/folders/select`：仅由已认证的本地 UI 请求触发，通过 STA 模式下的 Windows PowerShell `FolderBrowserDialog` 选择文件夹；返回所选绝对路径或取消结果。创建项目时再次校验该路径。
+- [x] **步骤 4：运行本任务测试、类型检查和构建。**通过 API 手动验证非空目录被拒绝。提交本任务文件。
 
 ### 任务 3：真实活动日志与浏览器项目界面骨架
 
