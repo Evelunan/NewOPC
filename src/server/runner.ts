@@ -17,9 +17,10 @@ const envAllowlist = new Set(['path', 'systemroot', 'windir', 'comspec', 'pathex
 const outputLimit = 60 * 1024
 const exec = promisify(execFile)
 
-function childEnvironment(env: NodeJS.ProcessEnv, port?: number): NodeJS.ProcessEnv {
+function childEnvironment(env: NodeJS.ProcessEnv, port?: number, token?: string): NodeJS.ProcessEnv {
   const allowed = Object.fromEntries(Object.entries(env).filter(([key]) => envAllowlist.has(key.toLowerCase())))
   if (port !== undefined) allowed.PORT = String(port)
+  if (token) allowed.WORKBENCH_PREVIEW_TOKEN = token
   return allowed
 }
 
@@ -56,7 +57,7 @@ export function createRunner(db: Database, options: {
   const npmCli = options.npmCli ?? join(dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js')
   const query = `SELECT id AS runId, operation, started_at AS startedAt, ended_at AS endedAt,
     exit_code AS exitCode, outcome, id AS outputRef FROM command_runs`
-  function startOperation(roundId: string, operation: Operation, previewPort?: number) {
+  function startOperation(roundId: string, operation: Operation, previewPort?: number, previewToken?: string) {
     if (!operations.includes(operation)) throw new ProjectError('OPERATION_NOT_ALLOWED', '此命令不在工作台允许的操作列表中。')
     const round = proposals.requireRound(roundId)
     proposals.assertApproved(roundId, round.proposalVersion)
@@ -69,7 +70,7 @@ export function createRunner(db: Database, options: {
     db.prepare("INSERT INTO command_runs (id, round_id, operation, started_at, outcome) VALUES (?, ?, ?, ?, 'unknown')")
       .run(runId, roundId, operation, startedAt)
     const child = spawn(process.execPath, [npmCli, ...argumentsFor[operation]], {
-      cwd, env: childEnvironment(options.env ?? process.env, previewPort),
+      cwd, env: childEnvironment(options.env ?? process.env, previewPort, previewToken),
       windowsHide: true, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'],
     })
     db.prepare('UPDATE command_runs SET pid = ? WHERE id = ?').run(child.pid ?? null, runId)
@@ -119,7 +120,7 @@ export function createRunner(db: Database, options: {
       }
       return startOperation(roundId, operation as Operation).done
     },
-    startPreview(roundId: string, port: number) { return startOperation(roundId, 'preview', port) },
+    startPreview(roundId: string, port: number, token: string) { return startOperation(roundId, 'preview', port, token) },
     async stopOperation(runId: string) {
       const run = active.get(runId)
       if (!run) return

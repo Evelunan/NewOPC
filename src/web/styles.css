@@ -48,3 +48,19 @@ time { font-size: .875rem; }
   .layout { grid-template-columns: 1fr; gap: 1.25rem; }
   .layout, .workspace { margin-top: 1.25rem; }
 }
+.workspace-columns { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 1.25rem; }
+.workspace-stack { display: grid; align-content: start; gap: 1rem; min-width: 0; }
+.task-list, .chat-history { list-style: none; padding: 0; }
+.task-list { display: grid; gap: .75rem; }
+.task-list li { border-top: 1px solid var(--border); padding-top: .65rem; }
+.task-list span { margin-inline-start: .65rem; color: var(--muted); }
+.task-list p { margin: .15rem 0 0; }
+.chat-history { max-height: 24rem; overflow: auto; }
+.chat-history li { border-left: 3px solid var(--border); padding: .4rem .7rem; margin-bottom: .6rem; }
+.chat-history p, .document { white-space: pre-wrap; overflow-wrap: anywhere; }
+.document { margin-bottom: 1rem; max-height: 30rem; overflow: auto; }
+.approval { border-top: 1px solid var(--border); padding-top: .85rem; }
+.toolbar { display: flex; flex-wrap: wrap; gap: .5rem; }
+details { margin-top: .7rem; }
+summary { cursor: pointer; }
+@media (max-width: 820px) { .workspace-columns { grid-template-columns: 1fr; } }

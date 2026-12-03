@@ -15,6 +15,7 @@ import { createChat } from './chat'
 import type { DesignAgent } from './agents'
 import { createDevelopment, type DevelopmentOptions } from './tasks'
 import { createControl } from './control'
+import { createPreview } from './preview'
 
 export interface ApiDependencies {
   port: number
@@ -79,6 +80,21 @@ export function buildApi(deps: ApiDependencies) {
       revise: (id, text) => chat.sendUserMessage(id, text),
     })
     if (control) app.addHook('onReady', () => control.reconcileAtStartup())
+    const preview = deps.development && createPreview(deps.db, deps.development.runner)
+    if (preview) {
+      app.addHook('onReady', () => preview.reconcile())
+      app.addHook('preClose', () => preview.close())
+      app.get<{ Params: { id: string } }>('/api/rounds/:id/preview', async req => {
+        requireRound(req.params.id)
+        return preview.get(req.params.id)
+      })
+      app.post<{ Params: { id: string } }>('/api/rounds/:id/preview', async req => preview.startPreview(req.params.id))
+      app.delete<{ Params: { id: string } }>('/api/rounds/:id/preview', async (req, reply) => {
+        requireRound(req.params.id)
+        await preview.stopPreview(req.params.id)
+        return reply.code(204).send()
+      })
+    }
     const streams = new Set<ServerResponse>()
     app.addHook('preClose', async () => {
       for (const stream of streams) stream.end()
@@ -119,7 +135,7 @@ export function buildApi(deps: ApiDependencies) {
       const { runner } = deps.development
       app.get<{ Params: { id: string } }>('/api/rounds/:id/delivery', async req => {
         requireRound(req.params.id)
-        return development.delivery.getDelivery(req.params.id)
+        return { ...development.delivery.getDelivery(req.params.id), previewReady: preview?.get(req.params.id).ready ?? false }
       })
       app.get<{ Params: { id: string; runId: string } }>('/api/rounds/:id/commands/:runId', async req => {
         requireRound(req.params.id)
@@ -127,6 +143,10 @@ export function buildApi(deps: ApiDependencies) {
       })
     }
     if (control) {
+      app.addHook('preClose', async () => {
+        const rows = deps.db!.prepare<[], { id: string }>('SELECT id FROM rounds').all()
+        await Promise.all(rows.filter(({ id }) => development?.isActive(id)).map(({ id }) => control.requestPause(id)))
+      })
       app.post<{ Params: { id: string } }>('/api/rounds/:id/pause', async (req, reply) => {
         void control.requestPause(req.params.id).catch(() => {})
         return reply.code(202).send(proposals.requireRound(req.params.id))

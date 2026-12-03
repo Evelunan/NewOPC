@@ -88,6 +88,14 @@ const migrations = [`
     files TEXT NOT NULL,
     PRIMARY KEY (round_id, version)
   );
+`, `
+  CREATE TABLE previews (
+    round_id TEXT PRIMARY KEY REFERENCES rounds(id),
+    run_id TEXT NOT NULL REFERENCES command_runs(id),
+    pid INTEGER,
+    port INTEGER NOT NULL,
+    state TEXT NOT NULL
+  );
 `]
 
 export function migrate(db: Database) {

@@ -1,45 +1,93 @@
 import { useEffect, useState } from 'react'
-import type { ActivityEvent, Project, Round } from '../shared/types'
+import type { ActivityEvent, ChatMessage, DeliverySummary, Project, Proposal, Round } from '../shared/types'
 import { api, stageLabel } from './api'
+import { Chat } from './Chat'
+import { Preview } from './Preview'
+import { ProposalPanel } from './Proposal'
+import { Results } from './Results'
+import { TaskBoard } from './TaskBoard'
+
+type RoundView = {
+  round: Round
+  proposal?: Proposal
+  messages: ChatMessage[]
+  result: DeliverySummary
+  preview: { ready: boolean; url: string | null }
+}
+
+async function loadView(projectId: string, id: string): Promise<RoundView | null> {
+  const [rounds, proposals, messages, result, preview] = await Promise.all([
+    api.listRounds(projectId), api.proposals(id), api.messages(id), api.delivery(id), api.preview(id),
+  ])
+  const round = rounds.find(item => item.id === id)
+  return round ? { round, proposal: proposals.find(item => item.version === round.proposalVersion),
+    messages, result, preview } : null
+}
 
 export function Workbench({ projectId }: { projectId: string }) {
   const [project, setProject] = useState<Project>()
-  const [round, setRound] = useState<Round>()
+  const [view, setView] = useState<RoundView | null>(null)
   const [events, setEvents] = useState<ActivityEvent[]>([])
   const [status, setStatus] = useState('正在连接…')
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
   useEffect(() => {
     let active = true
     let stream: EventSource | undefined
+    let refreshTimer: number | undefined
+    let refreshId = 0
+    async function refresh(id: string) {
+      const ticket = ++refreshId
+      try {
+        const next = await loadView(projectId, id)
+        if (active && refreshId === ticket) setView(next)
+      } catch (error) {
+        if (active && refreshId === ticket) setError((error as Error).message)
+      }
+    }
     async function connect() {
       try {
-        const [currentProject, [currentRound]] = await Promise.all([
+        const [currentProject, [round]] = await Promise.all([
           api.getProject(projectId), api.listRounds(projectId),
         ])
         if (!active) return
         setProject(currentProject)
-        setRound(currentRound)
-        if (!currentRound) {
+        if (!round) {
           setStatus('暂无轮次')
           return
         }
-        stream = new EventSource('/api/rounds/' + currentRound.id + '/stream')
-        stream.onopen = () => setStatus('实时更新已连接')
+        stream = new EventSource('/api/rounds/' + round.id + '/stream')
+        stream.onopen = () => { setStatus('实时更新已连接'); void refresh(round.id) }
         stream.onerror = () => setStatus('连接中断，正在重连…')
         stream.onmessage = ({ data }) => {
           const event = JSON.parse(data) as ActivityEvent
           setEvents(current => current.some(item => item.id === event.id) ? current : [...current, event])
-          void api.listRounds(projectId).then(rounds => {
-            if (active) setRound(rounds.find(item => item.id === currentRound.id))
-          }).catch(() => {})
+          window.clearTimeout(refreshTimer)
+          refreshTimer = window.setTimeout(() => void refresh(round.id), 60)
         }
+        await refresh(round.id)
       } catch (error) {
         if (active) setError((error as Error).message)
       }
     }
     void connect()
-    return () => { active = false; stream?.close() }
+    return () => { active = false; stream?.close(); window.clearTimeout(refreshTimer) }
   }, [projectId])
+
+  async function action(run: () => Promise<unknown>) {
+    setError('')
+    setBusy(true)
+    try {
+      await run()
+      return true
+    } catch (error) {
+      setError((error as Error).message)
+      return false
+    } finally { setBusy(false) }
+  }
+
+  const round = view?.round
+  const correction = round && !['clarifying', 'awaiting_approval'].includes(round.stage)
   return <main className="workspace">
     <nav aria-label="项目导航"><a href="/">返回项目</a></nav>
     {error && <p role="alert" className="error">{error}</p>}
@@ -47,11 +95,39 @@ export function Workbench({ projectId }: { projectId: string }) {
       <div><h1>{project.name}</h1><p className="path">{project.root}</p></div>
       {round && <span className="stage">{stageLabel[round.stage]}</span>}
     </header>}
-    {project && <p className="muted">发送消息时，工作台会将消息和处理任务所需的项目上下文发送给你配置的模型服务。</p>}
+    {view && round && <>
+      <div className="workspace-columns">
+        <div className="workspace-stack">
+          <p className="muted">工作台会将消息和处理任务所需的项目上下文发送给你配置的模型服务。</p>
+          <Chat messages={view.messages} busy={busy} correction={!!correction}
+            disabled={round.stage === 'complete' || round.runState === 'pausing'}
+            send={text => action(() => api.send(round.id, text, !!correction))} />
+          <ProposalPanel round={round} proposal={view.proposal} busy={busy}
+            approve={version => { void action(() => api.approve(round.id, version)) }} />
+        </div>
+        <div className="workspace-stack">
+          <TaskBoard events={events} runState={round.runState} />
+          {round.stage !== 'complete' && round.runState !== 'pausing' && <div className="toolbar">
+            {round.runState === 'active' && correction &&
+              <button onClick={() => void action(() => api.pause(round.id))} disabled={busy && !correction}>暂停</button>}
+            {['paused', 'needs_user'].includes(round.runState) &&
+              <button onClick={() => void action(() => api.resume(round.id))} disabled={busy}>继续</button>}
+          </div>}
+          <Results result={view.result} getOutput={id => api.output(round.id, id)} />
+          {['awaiting_acceptance', 'complete'].includes(round.stage) && <section className="paper">
+            <h2>本机预览</h2>
+            <Preview {...view.preview} />
+            {view.preview.ready ?
+              <button onClick={() => void action(() => api.stopPreview(round.id))} disabled={busy}>关闭预览</button> :
+              <button onClick={() => void action(() => api.startPreview(round.id))} disabled={busy || round.runState !== 'active'}>启动预览</button>}
+          </section>}
+        </div>
+      </div>
+    </>}
     <section className="paper" aria-labelledby="activity-heading">
       <div className="activity-head"><h2 id="activity-heading">最近活动</h2><span role="status" className="muted">{status}</span></div>
       {events.length === 0 && <p className="muted">暂无活动记录。</p>}
-      <ol className="activity-list" aria-live="polite">
+      <ol className="activity-list">
         {[...events].reverse().map(event => <li key={event.id} data-event-id={event.id}>
           <span>{typeof event.payload.message === 'string' ? event.payload.message : event.kind}</span>
           <time dateTime={event.createdAt}>{new Date(event.createdAt).toLocaleString('zh-CN')}</time>
