@@ -57,6 +57,19 @@ const migrations = [`
     created_at TEXT NOT NULL
   );
   CREATE INDEX messages_by_round ON messages(round_id, id);
+`, `
+  CREATE TABLE command_runs (
+    id TEXT PRIMARY KEY,
+    round_id TEXT NOT NULL REFERENCES rounds(id),
+    operation TEXT NOT NULL,
+    started_at TEXT NOT NULL,
+    ended_at TEXT,
+    exit_code INTEGER,
+    outcome TEXT NOT NULL,
+    pid INTEGER,
+    output TEXT NOT NULL DEFAULT ''
+  );
+  CREATE INDEX commands_by_round ON command_runs(round_id);
 `]
 
 export function migrate(db: Database) {

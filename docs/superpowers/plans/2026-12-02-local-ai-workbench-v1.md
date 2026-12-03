@@ -182,10 +182,10 @@ await expect(runOperation(unapprovedRoundId, "test"))
   .rejects.toMatchObject({ code: "APPROVAL_REQUIRED" });
 ```
 
-- [ ] **步骤 1：测试拒绝未知操作、错误的项目根目录和缺少批准的请求。**测试超时进程及其子进程会停止，中断的工作记为 `unknown`，显示用输出会截断，子进程环境中没有 `API_KEY`。
-- [ ] **步骤 2：运行本任务测试，确认尚未实现时会失败。**创建唯一模板：Vite 构建 React 静态资源；单个本机 Fastify 进程提供这些资源和 JSON CRUD API；SQLite 保存示例记录。提供 `npm run build`、`npm test`、`npm run preview` 脚本及已提交的锁文件；使用 `npm ci` 安装。Agent 编辑前，先将模板复制进已获批的空项目。执行器将各操作映射到固定 argv 参数数组，以绑定的项目为 `cwd`，传入明确的最小环境变量集合，记录运行 ID，并将命令状态写入 SQLite。
-- [ ] **步骤 3：只向开发和测试 Agent 提供受控操作工具。**验证 Deep Agents 内置的不受限 Shell 不存在。项目文件访问经 `CompositeBackend` 路由到 `/workspace/`，其中 `FilesystemBackend` 使用虚拟模式；内部临时文件留在 `StateBackend`。验证 Windows 符号链接和目录联接点行为，并在工作台边界拒绝不安全路径。
-- [ ] **步骤 4：运行执行器测试，并在一次性目录中安装、构建、测试模板。**确认重启其 API 后数据仍在。提交本任务。
+- [x] **步骤 1：测试拒绝未知操作、错误的项目根目录和缺少批准的请求。**测试超时进程及其子进程会停止，中断的工作记为 `unknown`，显示用输出会截断，子进程环境中没有 `API_KEY`。
+- [x] **步骤 2：运行本任务测试，确认尚未实现时会失败。**创建唯一模板：Vite 构建 React 静态资源；单个本机 Fastify 进程提供这些资源和 JSON CRUD API；SQLite 保存示例记录。提供 `npm run build`、`npm test`、`npm run preview` 脚本及已提交的锁文件；使用 `npm ci` 安装。Agent 编辑前，先将模板复制进已获批的空项目。执行器将各操作映射到固定 argv 参数数组，以绑定的项目为 `cwd`，传入明确的最小环境变量集合，记录运行 ID，并将命令状态写入 SQLite。
+- [x] **步骤 3：只向开发和测试 Agent 提供受控操作工具。**验证 Deep Agents 内置的不受限 Shell 不存在。项目文件访问经 `CompositeBackend` 路由到 `/workspace/`，其中 `FilesystemBackend` 使用虚拟模式；内部临时文件留在 `StateBackend`。验证 Windows 符号链接和目录联接点行为，并在工作台边界拒绝不安全路径。
+- [x] **步骤 4：运行执行器测试，并在一次性目录中安装、构建、测试模板。**确认重启其 API 后数据仍在。提交本任务。
 
 ### 任务 7：开发、测试、修复与如实报告结果
 

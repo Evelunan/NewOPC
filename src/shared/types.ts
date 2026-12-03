@@ -49,3 +49,15 @@ export interface ChatMessage {
   text: string
   createdAt: string
 }
+
+export type Operation = 'install' | 'build' | 'test' | 'preview'
+export type CommandStatus = 'succeeded' | 'failed' | 'timed_out' | 'cancelled' | 'unknown'
+export interface CommandResult {
+  runId: string
+  operation: Operation
+  startedAt: string
+  endedAt: string | null
+  exitCode: number | null
+  outcome: CommandStatus
+  outputRef: string
+}

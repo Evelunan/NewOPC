@@ -1,7 +1,10 @@
-import { createDeepAgent, registerHarnessProfile, StateBackend } from 'deepagents'
+import { CompositeBackend, createDeepAgent, FilesystemBackend, registerHarnessProfile, StateBackend } from 'deepagents'
 import type { ChatOpenAI } from '@langchain/openai'
+import { tool } from '@langchain/core/tools'
 import { z } from 'zod'
 import type { ChatMessage } from '../shared/types'
+import { createRunner } from './runner'
+import { requireEditablePath, requireWorkspacePath } from './workspace'
 
 export const agentRoles = ['main', 'design', 'development', 'test'] as const
 export type AgentRole = (typeof agentRoles)[number]
@@ -20,16 +23,63 @@ export interface DesignConversation {
 }
 export type DesignAgent = (input: DesignConversation) => Promise<{ reply: string; proposal?: string }>
 
-export function createAgents(model: ChatOpenAI) {
+interface WorkspaceAgentOptions {
+  root: string
+  roundId: string
+  assertApproved: () => void
+  runner: ReturnType<typeof createRunner>
+}
+
+class ApprovedFilesystem extends FilesystemBackend {
+  constructor(private readonly workspace: WorkspaceAgentOptions) {
+    super({ rootDir: workspace.root, virtualMode: true, maxFileSizeMb: 1 })
+  }
+  protected override resolvePath(path: string) {
+    this.workspace.assertApproved()
+    return requireWorkspacePath(this.workspace.root, path)
+  }
+  override write(path: string, content: string) {
+    requireEditablePath(path)
+    return super.write(path, content)
+  }
+  override edit(...args: Parameters<FilesystemBackend['edit']>) {
+    requireEditablePath(args[0])
+    return super.edit(...args)
+  }
+  override delete(path: string) {
+    requireEditablePath(path)
+    return super.delete(path)
+  }
+}
+
+export function createAgents(model: ChatOpenAI, workspace?: WorkspaceAgentOptions) {
   registerHarnessProfile('openai', {
     generalPurposeSubagent: { enabled: false },
-    excludedTools: ['execute'],
+    excludedTools: ['execute', 'glob', 'grep'],
   })
   const description = (name: AgentRole) => ({ name, description: guidance[name], systemPrompt: guidance[name] })
-  const make = (name: AgentRole) => createDeepAgent({
-    name, model, backend: new StateBackend(), systemPrompt: guidance[name],
-    subagents: name === 'main' ? [description('design'), description('development'), description('test')] : [],
-  })
+  const make = (name: AgentRole) => {
+    const project = (name === 'development' || name === 'test') ? workspace : undefined
+    const stateBackend = new StateBackend()
+    const backend = project ? new CompositeBackend(stateBackend, { '/workspace/': new ApprovedFilesystem(project) }) : stateBackend
+    const tools = project ? [tool(async ({ operation }) => {
+      project.assertApproved()
+      const result = await project.runner.runOperation(project.roundId, operation)
+      return {
+        outcome: result.outcome, exitCode: result.exitCode, runId: result.runId,
+        output: project.runner.getOutput(project.roundId, result.runId).slice(-6000),
+      }
+    }, {
+      name: 'run_project_operation', description: 'Run a fixed npm project operation and read its recorded result.',
+      schema: z.object({ operation: z.enum(['build', 'test']) }),
+    })] : []
+    return createDeepAgent({
+      name, model, backend, tools, systemPrompt: project ?
+        guidance[name] + ' Project files are mounted under /workspace/. Use its absolute virtual paths. ' +
+          'The workbench owns the dependency lock, npm scripts, and preview entry. Do not edit those files.' : guidance[name],
+      subagents: name === 'main' ? [description('design'), description('development'), description('test')] : [],
+    })
+  }
   function handle(role: AgentRole) {
     const agent = make(role)
     return {
