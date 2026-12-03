@@ -1,4 +1,4 @@
-# 任务 1 SDK 验证记录
+# V1 任务 1 SDK 验证记录
 
 - 验证日期：2026-12-03（Asia/Shanghai）
 - Windows 运行环境：Node.js `24.22.3`，npm `11.19.1`

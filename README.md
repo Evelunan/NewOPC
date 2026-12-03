@@ -2,6 +2,8 @@
 
 在 Windows 本机创建小型全栈 Web 项目。描述想法、确认工作台给出的方案，再查看开发进度、验证结果和本机预览。
 
+[文档索引](docs/README.md)汇总新版设计、实施状态、协作规范和 V1 归档。
+
 ## Windows 启动
 
 1. 安装 Node.js 24 LTS，确认 `node --version` 与 `npm --version` 能正常返回版本号。
@@ -31,3 +33,15 @@ npm run sdk:probe
 ```
 
 浏览器测试在 Windows 使用 Microsoft Edge，并用确定性模型覆盖完整交互，使用一次性项目与数据库。`sdk:probe` 使用 `.env` 中的模型进行真实中转站检查。若 NVM 返回 `NVM4306`，使用 NVM 支持的方式修复受信任的 Node.js 24 安装，再确认 `npm --version`。
+
+## 源码目录
+
+| 目录 | 内容 |
+| --- | --- |
+| [src/web](src/web/) | 工作台浏览器界面 |
+| [src/server](src/server/) | 本地 API、SQLite 持久化、Agent 执行和预览管理 |
+| [src/shared](src/shared/) | 前后端共享的接口类型 |
+| [templates/fullstack](templates/fullstack/) | 生成到用户目录的全栈应用模板 |
+| [tests/e2e](tests/e2e/) | 工作台浏览器端到端测试 |
+| [scripts](scripts/) | Windows 启动与模型、SDK 检查 |
+| [docs](docs/) | 协作规范、设计、实施记录与版本归档 |
