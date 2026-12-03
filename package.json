@@ -1,0 +1,46 @@
+{
+  "name": "local-ai-workbench",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "dev": "npm run build && npm start",
+    "start": "node --env-file-if-exists=.env --import tsx src/server/main.ts",
+    "build": "vite build",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "typecheck": "tsc --noEmit",
+    "sdk:probe": "node --import tsx scripts/sdk-probe.ts"
+  },
+  "dependencies": {
+    "@fastify/static": "11.0.0",
+    "@langchain/core": "1.5.1",
+    "@langchain/langgraph": "1.7.7",
+    "@langchain/langgraph-checkpoint-sqlite": "1.1.1",
+    "@langchain/openai": "1.8.6",
+    "better-sqlite3": "13.2.0",
+    "deepagents": "1.17.1",
+    "fastify": "5.12.8",
+    "langchain": "1.6.9",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tsx": "4.23.15",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@testing-library/jest-dom": "8.0.0",
+    "@testing-library/react": "16.3.3",
+    "@types/better-sqlite3": "9.6.0",
+    "@types/node": "24.19.4",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "jsdom": "31.0.1",
+    "typescript": "7.0.2",
+    "vite": "8.4.1",
+    "vitest": "5.1.2"
+  }
+}

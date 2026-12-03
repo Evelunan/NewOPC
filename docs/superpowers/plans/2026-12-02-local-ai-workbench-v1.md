@@ -88,12 +88,12 @@ expect(loadConfig({ BASE_URL: "https://relay.example/v1", API_KEY: "secret", MOD
 expect(() => loadConfig({ BASE_URL: "https://relay.example/v1", API_KEY: "secret" })).toThrow("MODEL_NAME");
 ```
 
-- [ ] **步骤 1：修复包管理器的前置环境。**运行 `node --version` 和 `npm --version`。目前这台电脑报告 Node `v24.22.3`，但 NVM 以 `NVM4306` 阻止 `npm`；安装依赖前，使用其支持的命令修复受信任的 NVM/npm 安装，或重新安装 Node 24。不得直接调用未经信任的委托脚本来绕过信任检查。确认 `npm --version` 返回版本号。
-- [ ] **步骤 2：先编写失败的配置测试。**断言 `loadConfig({ BASE_URL: "https://relay.example/v1", API_KEY: "secret", MODEL_NAME: "model", PORT: "0" })` 能正确解析；缺少任何必需的模型配置时，错误只指出缺失的变量。断言序列化后的公开配置不包含 `apiKey`。
-- [ ] **步骤 3：运行 `npm test -- src/server/config.test.ts`，预期测试失败。**在本任务中加入脚本（`dev`、`build`、`test`、`test:e2e`、`typecheck`、`sdk:probe`）和依赖。任何提交前，先将 `.env` 和数据目录加入 `.gitignore`。
-- [ ] **步骤 4：实现 `loadConfig`、最小 Fastify 健康检查路由和 React 空壳界面。**绑定 `127.0.0.1`；`GET /api/health` 返回 `{ ok: true }`；拒绝其他来源及未认证的变更类请求。配置出错时停止启动，并在本地控制台显示用户可理解的信息。`scripts/sdk-probe.ts` 使用 `baseURL`、`apiKey`、`model` 实例化 `ChatOpenAI`，验证普通响应、流式响应、一次工具调用；验证 SQLite 检查点支持本地 Graph 中断与恢复；验证 Deep Agents 固定子 Agent、`CompositeBackend` + `FilesystemBackend({ virtualMode: true })` 以及自定义工具注册。只输出通过/失败及错误类别，不输出响应正文或密钥。
-- [ ] **步骤 5：依次运行 `npm test`、`npm run typecheck`、`npm run build`，再显式设置 `MODEL_NAME` 运行 `npm run sdk:probe`。**如果计划采用的 SDK 构造函数或选项不受支持，须在任务 4 前更新集成接口约定和本计划；不得悄悄改用自建 Agent 基础设施。将依赖版本记录在锁文件中，并把探测结果写入 `docs/integration-notes.md`。
-- [ ] **步骤 6：提交骨架、锁文件、探测脚本和记录。**本任务应独立交付：本地健康检查端点和浏览器空壳可以启动，SDK 集成边界已经验证。
+- [x] **步骤 1：修复包管理器的前置环境。**运行 `node --version` 和 `npm --version`。目前这台电脑报告 Node `v24.22.3`，但 NVM 以 `NVM4306` 阻止 `npm`；安装依赖前，使用其支持的命令修复受信任的 NVM/npm 安装，或重新安装 Node 24。不得直接调用未经信任的委托脚本来绕过信任检查。确认 `npm --version` 返回版本号。
+- [x] **步骤 2：先编写失败的配置测试。**断言 `loadConfig({ BASE_URL: "https://relay.example/v1", API_KEY: "secret", MODEL_NAME: "model", PORT: "0" })` 能正确解析；缺少任何必需的模型配置时，错误只指出缺失的变量。断言序列化后的公开配置不包含 `apiKey`。
+- [x] **步骤 3：运行 `npm test -- src/server/config.test.ts`，预期测试失败。**在本任务中加入脚本（`dev`、`build`、`test`、`test:e2e`、`typecheck`、`sdk:probe`）和依赖。任何提交前，先将 `.env` 和数据目录加入 `.gitignore`。
+- [x] **步骤 4：实现 `loadConfig`、最小 Fastify 健康检查路由和 React 空壳界面。**绑定 `127.0.0.1`；`GET /api/health` 返回 `{ ok: true }`；拒绝其他来源及未认证的变更类请求。配置出错时停止启动，并在本地控制台显示用户可理解的信息。`scripts/sdk-probe.ts` 使用 `baseURL`、`apiKey`、`model` 实例化 `ChatOpenAI`，验证普通响应、流式响应、一次工具调用；验证 SQLite 检查点支持本地 Graph 中断与恢复；验证 Deep Agents 固定子 Agent、`CompositeBackend` + `FilesystemBackend({ virtualMode: true })` 以及自定义工具注册。只输出通过/失败及错误类别，不输出响应正文或密钥。
+- [x] **步骤 5：依次运行 `npm test`、`npm run typecheck`、`npm run build`，再显式设置 `MODEL_NAME` 运行 `npm run sdk:probe`。**如果计划采用的 SDK 构造函数或选项不受支持，须在任务 4 前更新集成接口约定和本计划；不得悄悄改用自建 Agent 基础设施。将依赖版本记录在锁文件中，并把探测结果写入 `docs/integration-notes.md`。
+- [x] **步骤 6：提交骨架、锁文件、探测脚本和记录。**本任务应独立交付：本地健康检查端点和浏览器空壳可以启动，SDK 集成边界已经验证。
 
 ### 任务 2：持久化创建项目与轮次
 
@@ -150,6 +150,8 @@ expect(() => assertApproved(roundId, second.version)).toThrow("APPROVAL_REQUIRED
 - [ ] **步骤 4：运行本任务测试、类型检查和构建。**检查所选项目目录，确认澄清与批准期间一直为空。提交本任务。
 
 ### 任务 5：模型、设计 Agent 与固定角色
+
+任务 1 接口修订：Deep Agents 1.17.1 使用 provider 级 harness profile 禁用默认子 Agent 及 `execute`；单模型 profile 在本机 `ChatOpenAI` 实例上未生效。任务 1 提供 `sdk:probe -- --local-only` 检查本地 SDK 行为，完整 `sdk:probe` 还须使用当前中转站验证。后者受阻时保留发布门槛。
 
 **文件：**新建 `src/server/model.ts`、`src/server/agents.ts`、`src/server/agents.test.ts`、`src/server/chat.ts`、`src/server/chat.test.ts`；修改工作流和 API。
 

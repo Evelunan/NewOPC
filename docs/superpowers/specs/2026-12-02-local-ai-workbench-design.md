@@ -32,6 +32,8 @@
 
 第一版只向用户展示这四类固定职责。集成 Deep Agents 时需确认默认子 Agent 是否可禁用或明确映射，以免出现没有产品定义的角色。
 
+任务 1 接口核对（2026-12-03）：Deep Agents 1.17.1 的 `createDeepAgent` 没有禁用通用子 Agent 的顶层参数。传入当前 `ChatOpenAI` 实例时，按具体模型名注册的 profile 在本机探测中未生效，实际发给模型的 `task` 工具仍列出 `general-purpose`。工作台进程只使用配置的一个 OpenAI 兼容服务，因此在构建 Agent 前按 provider 注册 `registerHarnessProfile('openai', { generalPurposeSubagent: { enabled: false }, excludedTools: ['execute'] })`。用本地合成模型检查实际工具声明、固定子 Agent 调度、自定义工具回执和项目目录文件；另行记录真实服务探测。
+
 ## 3. 项目与轮次状态
 
 一个项目可包含多轮开发。每轮绑定独立的 LangGraph `thread_id`；新一轮读取上一轮已批准文档和现有项目文件，但不继续上一轮的执行状态，也不继承上一轮的批准。V1 不另设跨轮次记忆服务。工作台数据库保存项目、轮次、目录、方案版本、任务、活动事件、命令运行和测试结果；Graph 检查点保存继续执行所需的流程状态。大段命令输出不放入 Graph 状态，API Key 不进入检查点、项目文件或普通日志。
@@ -74,7 +76,7 @@ V1 轮次流程：
 - 流式工具调用的参数分片可重组为有效 JSON；
 - 提交工具结果后模型可正常续答。
 
-这说明基础 OpenAI 兼容接口可用，不等于 Deep Agents/LangChain SDK 集成或长任务稳定性已经通过。2026-12-03 使用 `gpt-6-luna` 重新完成普通对话、SSE 流式回复、强制工具调用、流式工具参数重组及工具结果续答五项最小探测，全部通过；`/models` 列表接口仍出现空列表和间歇性 HTTP 429。当前本机选用 `gpt-6-luna`，在 `.env` 中设置 `MODEL_NAME=gpt-6-luna`。V1 仍要求显式配置 `MODEL_NAME`，不在代码中设置固定默认模型；Deep Agents/LangChain SDK 集成和长任务稳定性仍待验证。
+2026-12-03，`gpt-6-luna` 的五项最小探测曾复测通过。随后任务 1 发现该模型的最小聊天请求与 SDK 请求均返回 HTTP 404，当次成功获取的模型列表中未列出该模型。用户改用 `gpt-6.2-sol` 后，真实中转站的普通回复、流式回复、强制工具调用及 Deep Agents 子 Agent 调度探测均通过。V1 要求在 `.env` 中显式配置 `MODEL_NAME`。长任务稳定性待后续验收验证。[任务 1 SDK 验证记录](../../integration-notes.md)
 
 ## 6. 实施验证与交付边界
 
