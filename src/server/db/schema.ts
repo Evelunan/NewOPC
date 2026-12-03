@@ -20,6 +20,19 @@ const migrations = [`
     created_at TEXT NOT NULL
   );
   CREATE INDEX rounds_by_project ON rounds(project_id);
+`, `
+  CREATE TABLE events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    round_id TEXT NOT NULL REFERENCES rounds(id),
+    kind TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX events_by_round ON events(round_id, id);
+  CREATE TRIGGER record_round_creation AFTER INSERT ON rounds BEGIN
+    INSERT INTO events (round_id, kind, payload, created_at)
+      VALUES (NEW.id, 'round_created', '{"message":"已创建开发轮次"}', NEW.created_at);
+  END;
 `]
 
 export function migrate(db: Database) {

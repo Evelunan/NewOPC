@@ -24,3 +24,11 @@ export interface CreateProjectInput {
   root: string
   idea: string
 }
+
+export interface ActivityEvent {
+  id: number
+  roundId: string
+  kind: string
+  payload: Record<string, unknown>
+  createdAt: string
+}

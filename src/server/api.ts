@@ -6,6 +6,9 @@ import type { Database } from 'better-sqlite3'
 import { z } from 'zod'
 import { pickWindowsFolder, type FolderPicker } from './folder-picker'
 import { createProjectStore, ProjectError } from './projects'
+import { createEventStore } from './events'
+import type { ServerResponse } from 'node:http'
+import type { ActivityEvent } from '../shared/types'
 
 export interface ApiDependencies {
   port: number
@@ -20,6 +23,12 @@ const projectInput = z.object({
   root: z.string().min(1).max(32767),
   idea: z.string().trim().min(1).max(10000),
 })
+
+function eventCursor(value: unknown): number {
+  if (value === undefined) return 0
+  if (typeof value === 'string' && /^\d+$/.test(value) && Number.isSafeInteger(Number(value))) return Number(value)
+  throw new ProjectError('INVALID_CURSOR', '活动记录的位置无效，请刷新页面。')
+}
 
 export function buildApi(deps: ApiDependencies) {
   const app = Fastify({ logger: false })
@@ -52,6 +61,14 @@ export function buildApi(deps: ApiDependencies) {
   })
   if (deps.db) {
     const projects = createProjectStore(deps.db)
+    const events = createEventStore(deps.db)
+    const streams = new Set<ServerResponse>()
+    app.addHook('preClose', async () => {
+      for (const stream of streams) stream.end()
+    })
+    function requireRound(id: string) {
+      if (projects.getRoundIdea(id) === null) throw new ProjectError('ROUND_NOT_FOUND', '找不到此开发轮次。', 404)
+    }
     function requireProject(id: string) {
       const project = projects.getProject(id)
       if (!project) throw new ProjectError('PROJECT_NOT_FOUND', '找不到此项目。', 404)
@@ -69,6 +86,39 @@ export function buildApi(deps: ApiDependencies) {
       return projects.listRounds(req.params.id)
     })
     app.post('/api/folders/select', async () => ({ path: await (deps.pickFolder ?? pickWindowsFolder)() }))
+    app.get<{ Params: { id: string }; Querystring: { after?: string } }>('/api/rounds/:id/events', async req => {
+      requireRound(req.params.id)
+      return events.listEvents(req.params.id, eventCursor(req.query.after))
+    })
+    app.get<{ Params: { id: string }; Querystring: { after?: string } }>('/api/rounds/:id/stream', async (req, reply) => {
+      const roundId = req.params.id
+      requireRound(roundId)
+      let cursor = eventCursor(req.headers['last-event-id'] ?? req.query.after)
+      reply.hijack()
+      const stream = reply.raw
+      streams.add(stream)
+      stream.writeHead(200, {
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-cache, no-transform',
+        'Cross-Origin-Resource-Policy': 'same-origin',
+      })
+      stream.write('retry: 1000\n\n')
+      function send(event: ActivityEvent) {
+        if (event.id <= cursor || stream.destroyed || stream.writableEnded) return
+        cursor = event.id
+        if (!stream.write('id: ' + event.id + '\ndata: ' + JSON.stringify(event) + '\n\n')) stream.destroy()
+      }
+      const unsubscribe = events.subscribe(roundId, send)
+      const heartbeat = setInterval(() => {
+        if (!stream.write(': heartbeat\n\n')) stream.destroy()
+      }, 15000)
+      stream.once('close', () => {
+        clearInterval(heartbeat)
+        unsubscribe()
+        streams.delete(stream)
+      })
+      for (const event of events.listEvents(roundId, cursor)) send(event)
+    })
   }
   if (deps.webRoot) app.register(fastifyStatic, { root: resolve(deps.webRoot) })
   return app
