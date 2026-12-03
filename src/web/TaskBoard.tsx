@@ -11,7 +11,7 @@ export function TaskBoard({ events, runState }: { events: ActivityEvent[]; runSt
     if (event.kind === 'agent_status' && typeof role === 'string') latest.set(role, event)
   }
   return <section className="paper" aria-labelledby="task-heading">
-    <div className="activity-head"><h2 id="task-heading">任务进度</h2><span className="stage">{runLabels[runState]}</span></div>
+    <div className="panel-heading"><h2 id="task-heading">任务进度</h2><span className="stage" data-state={runState}>{runLabels[runState]}</span></div>
     <ul className="task-list">
       {Object.entries(labels).map(([role, label]) => {
         const task = latest.get(role)?.payload
@@ -19,7 +19,7 @@ export function TaskBoard({ events, runState }: { events: ActivityEvent[]; runSt
         const taskLabel = task?.task === 'clarify' ? '需求澄清' : task?.task
         return <li key={role}>
           <strong>{label}</strong>
-          <span>{task ? statuses[legacyClarification ? 'waiting' : String(task.status)] ?? '待核查' : '未开始'}</span>
+          <span className="task-status" data-task-state={legacyClarification ? 'waiting' : String(task?.status ?? '')}>{task ? statuses[legacyClarification ? 'waiting' : String(task.status)] ?? '待核查' : '未开始'}</span>
           {typeof taskLabel === 'string' && <p>{taskLabel}</p>}
           {typeof task?.message === 'string' && task.message !== task.task && <p className="muted">{task.message}</p>}
         </li>

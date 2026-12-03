@@ -6,7 +6,7 @@ import { buildApi } from '../../src/server/api'
 import { openDatabase } from '../../src/server/db'
 import { createRunner } from '../../src/server/runner'
 
-test('Windows 工作台完整流程、预览重启及下一轮', async ({ page, context }) => {
+test('Windows 工作台完整流程、预览重启及下一轮', async ({ page, context }, testInfo) => {
   const temp = await mkdtemp(join(tmpdir(), 'opc-e2e-'))
   const root = join(temp, 'project')
   const nonempty = join(temp, 'occupied')
@@ -25,7 +25,10 @@ test('Windows 工作台完整流程、预览重启及下一轮', async ({ page, 
         return { reply: '笔记需要支持什么操作？' }
       }
       report('completed')
-      return { reply: '请确认方案。', proposal: '# 笔记\n' + input.messages.at(-1)?.text }
+      return { reply: '请确认方案。', proposal: [
+        '# 笔记', '', '## 主要功能', '- 新增和修改笔记', '- 删除不再需要的笔记',
+        '', '## 验收条件', '- 重启应用后能打开已保存的笔记', '', '## 本次补充', input.messages.at(-1)?.text,
+      ].join('\n') }
     },
     development: { runner, agents: ({ roundId }) => ({
       main: { invoke }, design: { invoke }, test: { invoke },
@@ -40,8 +43,13 @@ test('Windows 工作台完整流程、预览重启及下一轮', async ({ page, 
   })
   try {
     const base = await app.listen({ host: '127.0.0.1', port: 0 })
+    page.setDefaultTimeout(15000)
+    page.setDefaultNavigationTimeout(20000)
+    await page.setViewportSize({ width: 1440, height: 980 })
     await page.goto(base)
-    await page.getByLabel('项目名称').fill('笔记 E2E')
+    await expect(page.getByText('还没有项目')).toBeVisible()
+    await page.screenshot({ path: testInfo.outputPath('01-projects.png'), fullPage: true })
+    await page.getByLabel('项目名称').fill('本地笔记')
     await page.getByLabel('项目文件夹').fill(nonempty)
     await page.getByLabel('你想做什么？').fill('本地可保存的笔记')
     await page.getByRole('button', { name: '创建项目' }).click()
@@ -66,16 +74,43 @@ test('Windows 工作台完整流程、预览重启及下一轮', async ({ page, 
     const approve = page.getByRole('button', { name: '批准第 2 版方案' })
     await expect(approve).toBeVisible()
     await expect(page.getByRole('button', { name: '批准第 1 版方案' })).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: '笔记', exact: true })).toBeVisible()
+    await expect(page.getByRole('list', { name: '项目阶段' }).getByText('确认方案')).toHaveAttribute('aria-current', 'step')
+    await page.screenshot({ path: testInfo.outputPath('02-approval.png'), fullPage: true })
+    await page.setViewportSize({ width: 390, height: 844 })
+    const view = page.getByRole('group', { name: '工作台视图' })
+    await expect(view.getByRole('button', { name: '对话' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(approve).toBeHidden()
+    const showProposal = page.getByRole('button', { name: '查看待批准方案' })
+    await showProposal.focus()
+    await showProposal.press('Enter')
+    await expect(approve).toBeVisible()
+    await expect(view.getByRole('button', { name: '成果' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(view.getByRole('button', { name: '成果' })).toBeFocused()
+    await view.getByRole('button', { name: '进度' }).click()
+    await expect(tasks).toBeVisible()
+    await view.getByRole('button', { name: '成果' }).click()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+    await page.screenshot({ path: testInfo.outputPath('03-mobile-approval.png'), fullPage: true })
+    await page.setViewportSize({ width: 1440, height: 980 })
     expect(await readdir(root)).toEqual([])
     await approve.click()
     await expect(page.getByText('实现批准的方案', { exact: true }).first()).toBeVisible({ timeout: 90000 })
-    await page.getByRole('button', { name: '暂停', exact: true }).click()
-    await expect(page.getByText('已暂停', { exact: true })).toBeVisible()
-    await page.getByRole('button', { name: '继续', exact: true }).click()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await view.getByRole('button', { name: '对话' }).click()
+    const pause = page.getByRole('button', { name: '暂停', exact: true })
+    await pause.focus()
+    await pause.press('Enter')
+    await expect(page.getByRole('status')).toHaveText('已暂停')
+    const resume = page.getByRole('button', { name: '继续', exact: true })
+    await expect(resume).toBeFocused()
+    await resume.press('Enter')
+    await page.setViewportSize({ width: 1440, height: 980 })
     await expect(page.getByText('通过', { exact: true })).toBeVisible({ timeout: 90000 })
     await page.getByRole('button', { name: '启动预览' }).click()
     const link = page.getByRole('link', { name: '打开预览' })
     await expect(link).toBeVisible({ timeout: 20000 })
+    await page.screenshot({ path: testInfo.outputPath('04-delivery.png'), fullPage: true })
     const preview = await context.newPage()
     await preview.goto((await link.getAttribute('href'))!)
     await preview.getByLabel('标题').fill('重启后可见')
@@ -95,6 +130,8 @@ test('Windows 工作台完整流程、预览重启及下一轮', async ({ page, 
     await expect(page.getByRole('link', { name: '第 2 轮' })).toHaveAttribute('aria-current', 'page')
     await expect(page.getByRole('button', { name: /批准第/ })).toHaveCount(0)
     await page.getByRole('link', { name: '第 1 轮' }).click()
+    await expect(page.getByRole('heading', { name: '本机预览' })).toBeVisible()
+    await page.getByText('查看本轮方案', { exact: true }).click()
     await expect(page.getByRole('heading', { name: '第 2 版方案' })).toBeVisible()
     await expect(page.getByText('通过', { exact: true })).toBeVisible()
   } finally {

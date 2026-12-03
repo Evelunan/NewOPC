@@ -11,11 +11,11 @@ export function Results({ result, getOutput }: { result: DeliverySummary; getOut
     try { setOutput({ id, text: await getOutput(id) || '没有输出。' }) }
     catch (error) { setOutput({ id, text: (error as Error).message }) }
   }
-  return <section className="paper" aria-labelledby="results-heading">
-    <h2 id="results-heading">交付结果</h2>
+  return <section className="paper results-panel" aria-labelledby="results-heading">
+    <header className="panel-heading"><h2 id="results-heading">交付结果</h2></header>
     <h3>测试</h3>
     {result.tests.length === 0 && <p className="muted">暂无测试记录。</p>}
-    <ul>{result.tests.map(test => <li key={test.name}>{test.name} <strong>{testLabels[test.status]}</strong>
+    <ul>{result.tests.map(test => <li key={test.name}>{test.name} <strong data-result={test.status}>{testLabels[test.status]}</strong>
       {test.reason && <span className="muted"> · {test.reason}</span>}</li>)}</ul>
     {result.knownIssues.length > 0 && <><h3>需要处理</h3><ul>{result.knownIssues.map(issue => <li key={issue}>{issue}</li>)}</ul></>}
     {result.changedFiles.length > 0 && <details><summary>文件改动（{result.changedFiles.length}）</summary>

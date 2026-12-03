@@ -9,6 +9,15 @@ const base = { id: 'r', projectId: 'p', threadId: 't', stage: 'awaiting_approval
 const proposal = { roundId: 'r', version: 2, markdown: '# Updated', createdAt: '2026-12-03T00:00:00.000Z' }
 afterEach(cleanup)
 
+it('方案使用可导航的标题与列表，原始 HTML 保留为文本', () => {
+  render(<ProposalPanel round={base} proposal={{ ...proposal,
+    markdown: '# 库存流程\n\n- 录入商品\n- 查询库存\n\n<script>invalid()</script>' }}
+    approve={vi.fn()} busy={false} />)
+  expect(screen.getByRole('heading', { name: '库存流程' })).toBeTruthy()
+  expect(screen.getAllByRole('listitem').map(item => item.textContent)).toEqual(['录入商品', '查询库存'])
+  expect(screen.getByText('<script>invalid()</script>')).toBeTruthy()
+})
+
 it('只展示当前版本的明确批准动作，修订后旧方案无法点击', () => {
   const approve = vi.fn()
   const { rerender } = render(<ProposalPanel round={base} proposal={proposal} approve={approve} busy={false} />)
