@@ -15,6 +15,7 @@ export interface RoundRouteDependencies {
   workflow: ReturnType<typeof createWorkflow>
   chat: ReturnType<typeof createChat>
   acceptance: ReturnType<typeof createAcceptance>
+  isGenericRound: (id: string) => boolean
   development?: ReturnType<typeof createDevelopment>
   control?: ReturnType<typeof createControl>
   preview?: ReturnType<typeof createPreview>
@@ -24,6 +25,10 @@ export interface RoundRouteDependencies {
 const messageInput = z.object({ text: z.string().trim().min(1).max(10000) })
 
 export function registerRoundRoutes(app: FastifyInstance, deps: RoundRouteDependencies): void {
+  app.addHook('preHandler', async req => {
+    const { id } = req.params as { id: string }
+    if (deps.isGenericRound(id)) throw new ProjectError('ROUND_NOT_FOUND', '找不到此开发轮次。', 404)
+  })
   function requireRound(id: string) {
     deps.proposals.requireRound(id)
   }

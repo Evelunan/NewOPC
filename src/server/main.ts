@@ -6,6 +6,7 @@ import { openDatabase } from './db'
 import { createModel } from './ai/model'
 import { createAgents, createChatAgent } from './ai/agents'
 import { createRunner } from './runtime/runner'
+import { createTaskPlanner } from './workflow/task-plan'
 
 try {
   const config = loadConfig(process.env)
@@ -21,6 +22,7 @@ try {
       return { reply: redact(result.reply), proposal: result.proposal && redact(result.proposal) }
     },
     development: { runner, agents: context => createAgents(model, context), redact },
+    taskPlanner: createTaskPlanner(model, redact),
   })
   app.addHook('onClose', async () => db.close())
   const url = await app.listen({ host: '127.0.0.1', port: config.port }).catch(async error => {

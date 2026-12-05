@@ -15,7 +15,7 @@ function invalidDirectory() {
   return new ProjectError('DIRECTORY_INVALID', '请选择存在且可访问的文件夹。')
 }
 
-function directoryKey(path: string) {
+export function directoryKey(path: string) {
   return process.platform === 'win32' ? path.toUpperCase() : path
 }
 
@@ -69,19 +69,22 @@ export function createProjectStore(db: Database) {
     },
     listProjects() {
       return db.prepare<[], Project>(`
-        SELECT id, name, root, created_at AS createdAt FROM projects ORDER BY created_at DESC, rowid DESC
+        SELECT id, name, root, created_at AS createdAt FROM projects
+        WHERE EXISTS (SELECT 1 FROM v1_rounds WHERE project_id = projects.id)
+        ORDER BY created_at DESC, rowid DESC
       `).all()
     },
     getProject(id: string) {
       return db.prepare<[string], Project>(`
         SELECT id, name, root, created_at AS createdAt FROM projects WHERE id = ?
+          AND EXISTS (SELECT 1 FROM v1_rounds WHERE project_id = projects.id)
       `).get(id) ?? null
     },
     listRounds(projectId: string) {
       return db.prepare<[string], Round>(`
         SELECT id, project_id AS projectId, thread_id AS threadId, stage, run_state AS runState,
           proposal_version AS proposalVersion, approved_version AS approvedVersion
-        FROM rounds WHERE project_id = ? ORDER BY created_at DESC, rowid DESC
+        FROM v1_rounds WHERE project_id = ? ORDER BY created_at DESC, rowid DESC
       `).all(projectId)
     },
     getRound(id: string) {

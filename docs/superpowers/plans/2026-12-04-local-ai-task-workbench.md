@@ -30,7 +30,7 @@
 
 ## 任务 1　通用任务与方案审批
 
-**文件**　新增 `src/shared/task.ts`、`src/server/projects/task-store.ts`、`src/server/projects/task-store.test.ts`、`src/server/workflow/task-plan.ts`、`src/server/routes/tasks.ts`、`src/server/routes/tasks.test.ts`。修改 `src/server/db/schema.ts`、`src/server/api.ts`、`src/server/routes/rounds.ts` 和 `src/server/routes/projects.ts`。
+**文件**　新增 `src/shared/task.ts`、`src/server/projects/task-store.ts`、`src/server/projects/task-store.test.ts`、`src/server/workflow/task-plan.ts`、`src/server/routes/tasks.ts`、`src/server/routes/tasks.test.ts`。修改数据库迁移、API 与服务启动、项目和事件存储、V1 轮次路由与验收恢复查询。V1 项目路由通过现有存储与验收服务使用隔离后的查询。
 
 **接口**　`POST /api/tasks` 接收 `{ goal: string; workspace?: string }`，返回 `201 { projectId, roundId }`。`GET /api/tasks` 返回历史摘要，`GET /api/tasks/:roundId` 返回轮次详情。`POST /api/tasks/:roundId/messages` 接收 `{ text: string }`，触发主 Agent 规划，首条消息可以使用建档时的目标。首页先建档，再添加用户确认的输入，最后触发规划。`POST /api/tasks/:roundId/proposals/:version/approve` 批准当前版本。复用现有按 roundId 读取的事件和 SSE。
 
@@ -59,10 +59,11 @@ type PlanningResult =
   | { kind: 'plan'; text: string; plan: TaskPlan }
 ```
 
-- [ ] 编写 API 和存储测试。无目录的目标创建成功，两次创建生成独立轮次。关联非空工作区时文件内容字节不变。替身规划器修订 v1 为 v2 后，批准 v1 返回 409；重复批准 v2 复用同一执行身份。无令牌的写请求返回 403。通用入口与 V1 专用执行入口互相拒绝对方轮次。
-- [ ] 运行 `npm test -- src/server/routes/tasks.test.ts src/server/projects/task-store.test.ts`，确认缺少接口或行为时的预期失败。
-- [ ] 追加通用轮次记录，事务内创建现有 project/round 与扩展记录。无目录时使用工作台管理的独立存储。有目录时沿用目录解析和唯一绑定规则，允许非空目录，已绑定的目录复用项目。按轮次区分两套流程，V1 列表与下一轮入口只处理 V1 轮次，通用历史只显示通用轮次，事件接口供两者读取。结构化方案以 `(roundId, version)` 绑定同版 Markdown。在同一事务校验当前版本并写入批准和可调度记录。校验步骤 ID 唯一、依赖存在且无环、预计成果可识别、验收项关联合法。
-- [ ] 复跑任务测试、`src/server/projects/store.test.ts`、`src/server/workflow/approval.test.ts` 和 `npm run typecheck`。预期批准前没有可执行记录。提交 `feat: 持久化通用任务与方案版本`。
+- [x] 编写 API 和存储测试。无目录的目标创建成功，两次创建生成独立轮次。关联非空工作区时文件内容字节不变。替身规划器修订 v1 为 v2 后，批准 v1 返回 409；重复批准 v2 复用同一执行身份。无令牌的写请求返回 403。通用入口与 V1 专用执行入口互相拒绝对方轮次。
+- [x] 运行 `npm test -- src/server/routes/tasks.test.ts src/server/projects/task-store.test.ts`，确认缺少接口或行为时的预期失败。
+- [x] 追加通用轮次记录，事务内创建现有 project/round 与扩展记录。无目录时使用工作台管理的独立存储。有目录时沿用目录解析和唯一绑定规则，允许非空目录，已绑定的目录复用项目。按轮次区分两套流程，V1 列表与下一轮入口只处理 V1 轮次，通用历史只显示通用轮次，事件接口供两者读取。结构化方案以 `(roundId, version)` 绑定同版 Markdown。在同一事务校验当前版本并写入批准和可调度记录。校验步骤 ID 唯一、依赖存在且无环、预计成果可识别、验收项关联合法。
+- [x] 复跑任务测试、`src/server/projects/store.test.ts`、`src/server/workflow/approval.test.ts` 和 `npm run typecheck`。预期批准前没有可执行记录。
+- [x] 用户确认后提交 `feat: 持久化通用任务与方案版本`。
 
 ## 任务 2　按需委派与最小交付
 

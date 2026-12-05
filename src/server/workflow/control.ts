@@ -98,7 +98,7 @@ export function createControl(db: Database, deps: Dependencies) {
     },
     async reconcileAtStartup() {
       const interrupted = db.prepare<[], { id: string }>(`
-        SELECT id FROM rounds WHERE run_state = 'pausing' OR
+        SELECT id FROM v1_rounds WHERE run_state = 'pausing' OR
           (stage IN ('planning', 'developing', 'testing') AND run_state = 'active') OR id IN (
             SELECT round_id FROM command_runs WHERE ended_at IS NULL AND operation <> 'preview'
           )

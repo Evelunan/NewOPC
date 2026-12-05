@@ -18,13 +18,21 @@ export function createEventStore(db: Database) {
     SELECT id, round_id AS roundId, kind, payload, created_at AS createdAt
     FROM events WHERE round_id = ? AND id > ? ORDER BY id
   `)
+  function recordEvent(roundId: string, kind: string, payload: ActivityEvent['payload']): ActivityEvent {
+    const createdAt = new Date().toISOString()
+    const json = JSON.stringify(payload)
+    const id = Number(insert.run(roundId, kind, json, createdAt).lastInsertRowid)
+    return { id, roundId, kind, payload: JSON.parse(json), createdAt }
+  }
+  function publishEvent(event: ActivityEvent) {
+    channel.emit(event.roundId, event)
+  }
   return {
-    appendEvent(roundId: string, kind: string, payload: ActivityEvent['payload']): ActivityEvent {
-      const createdAt = new Date().toISOString()
-      const json = JSON.stringify(payload)
-      const id = Number(insert.run(roundId, kind, json, createdAt).lastInsertRowid)
-      const event: ActivityEvent = { id, roundId, kind, payload: JSON.parse(json), createdAt }
-      channel.emit(roundId, event)
+    recordEvent,
+    publishEvent,
+    appendEvent(roundId: string, kind: string, payload: ActivityEvent['payload']) {
+      const event = recordEvent(roundId, kind, payload)
+      publishEvent(event)
       return event
     },
     listEvents(roundId: string, afterId = 0): ActivityEvent[] {

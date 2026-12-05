@@ -96,6 +96,29 @@ const migrations = [`
     port INTEGER NOT NULL,
     state TEXT NOT NULL
   );
+`, `
+  CREATE TABLE task_rounds (
+    round_id TEXT PRIMARY KEY REFERENCES rounds(id)
+  );
+  CREATE TABLE task_plans (
+    round_id TEXT NOT NULL REFERENCES task_rounds(round_id),
+    version INTEGER NOT NULL,
+    details TEXT NOT NULL,
+    PRIMARY KEY (round_id, version),
+    FOREIGN KEY (round_id, version) REFERENCES proposals(round_id, version)
+  );
+  CREATE TABLE task_executions (
+    round_id TEXT NOT NULL,
+    version INTEGER NOT NULL,
+    id TEXT NOT NULL UNIQUE,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (round_id, version),
+    FOREIGN KEY (round_id, version) REFERENCES task_plans(round_id, version),
+    FOREIGN KEY (round_id, version) REFERENCES approvals(round_id, version)
+  );
+  CREATE VIEW v1_rounds AS
+    SELECT rounds.rowid, rounds.* FROM rounds
+    WHERE NOT EXISTS (SELECT 1 FROM task_rounds WHERE task_rounds.round_id = rounds.id);
 `]
 
 export function migrate(db: Database) {

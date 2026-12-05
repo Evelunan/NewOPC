@@ -5,11 +5,13 @@ import fastifyStatic from '@fastify/static'
 import type { Database } from 'better-sqlite3'
 import type { FolderPicker } from './runtime/folder-picker'
 import { createProjectStore, ProjectError } from './projects/store'
+import { createTaskStore } from './projects/task-store'
 import { createEventStore } from './projects/events'
 import { createProposalStore } from './projects/proposals'
 import { createWorkflow } from './workflow/approval'
 import { createChat } from './workflow/chat'
 import type { ChatAgent } from './ai/agents'
+import type { TaskPlanner } from './workflow/task-plan'
 import { createDevelopment, type DevelopmentOptions } from './workflow/tasks'
 import { createControl } from './workflow/control'
 import { createPreview } from './runtime/preview'
@@ -18,6 +20,7 @@ import { registerSystemRoutes } from './routes/system'
 import { registerProjectRoutes } from './routes/projects'
 import { registerRoundRoutes } from './routes/rounds'
 import { registerEventRoutes } from './routes/events'
+import { registerTaskRoutes } from './routes/tasks'
 
 export interface ApiDependencies {
   port: number
@@ -26,6 +29,7 @@ export interface ApiDependencies {
   db?: Database
   pickFolder?: FolderPicker
   chatAgent?: ChatAgent
+  taskPlanner?: TaskPlanner
   development?: DevelopmentOptions
 }
 
@@ -59,6 +63,7 @@ export function buildApi(deps: ApiDependencies) {
   registerSystemRoutes(app, { token, pickFolder: deps.pickFolder })
   if (deps.db) {
     const projects = createProjectStore(deps.db)
+    const tasks = createTaskStore(deps.db)
     const events = createEventStore(deps.db)
     const proposals = createProposalStore(deps.db)
     const workflow = createWorkflow(deps.db)
@@ -79,6 +84,7 @@ export function buildApi(deps: ApiDependencies) {
       proposals.requireRound(id)
     }
     registerProjectRoutes(app, { projects, acceptance })
+    registerTaskRoutes(app, tasks, deps.taskPlanner)
     registerEventRoutes(app, { events, requireRound })
     if (control) {
       app.addHook('preClose', async () => {
@@ -86,8 +92,11 @@ export function buildApi(deps: ApiDependencies) {
         await Promise.all(rows.filter(({ id }) => development?.isActive(id)).map(({ id }) => control.requestPause(id)))
       })
     }
-    registerRoundRoutes(app, {
-      proposals, workflow, chat, acceptance, development, control, preview, runner: deps.development?.runner,
+    app.register(async roundRoutes => {
+      registerRoundRoutes(roundRoutes, {
+        proposals, workflow, chat, acceptance, development, control, preview, runner: deps.development?.runner,
+        isGenericRound: tasks.isGenericRound,
+      })
     })
   }
   if (deps.webRoot) app.register(fastifyStatic, { root: resolve(deps.webRoot) })

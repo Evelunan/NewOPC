@@ -40,7 +40,7 @@ export function createAcceptance(db: Database) {
       return db.prepare<[string], Proposal>(`
         SELECT p.round_id AS roundId, p.version, p.markdown, p.created_at AS createdAt
         FROM rounds current
-        JOIN rounds previous ON previous.project_id = current.project_id
+        JOIN v1_rounds previous ON previous.project_id = current.project_id
           AND previous.rowid < current.rowid AND previous.stage = 'complete'
         JOIN proposals p ON p.round_id = previous.id AND p.version = previous.approved_version
         WHERE current.id = ? ORDER BY previous.rowid DESC LIMIT 1
