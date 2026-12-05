@@ -7,14 +7,30 @@ const exec = promisify(execFile)
 const pickerScript = `
   $ErrorActionPreference = 'Stop'
   Add-Type -AssemblyName System.Windows.Forms
+  $owner = New-Object System.Windows.Forms.Form
+  $owner.Text = 'Local AI Workbench'
+  $owner.StartPosition = 'CenterScreen'
+  $owner.TopMost = $true
+  $owner.ShowInTaskbar = $true
+  $owner.Width = 360
+  $owner.Height = 100
+  $label = New-Object System.Windows.Forms.Label
+  $label.Text = '请在打开的窗口中选择空项目文件夹'
+  $label.AutoSize = $true
+  $label.Left = 18
+  $label.Top = 20
+  $owner.Controls.Add($label)
   $dialog = New-Object System.Windows.Forms.FolderBrowserDialog
-  $dialog.Description = 'Select an empty project folder'
+  $dialog.Description = '选择空项目文件夹'
   try {
-    if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
+    $owner.Show()
+    $owner.Activate()
+    if ($dialog.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) {
       [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($dialog.SelectedPath))
     }
   } finally {
     $dialog.Dispose()
+    $owner.Dispose()
   }
 `
 
