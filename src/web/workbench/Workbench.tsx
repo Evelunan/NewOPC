@@ -135,6 +135,7 @@ export function Workbench({ projectId }: { projectId: string }) {
     {canPreview && <section className="paper preview-panel" aria-labelledby="preview-heading">
       <header className="panel-heading"><h2 id="preview-heading">{round.stage === 'complete' ? '本机预览' : '预览与验收'}</h2></header>
       <div className="preview-content">
+        <p className="muted">预览会打开本轮生成的 Web 应用。生成的文件可在「交付结果」的文件改动中查看。</p>
         <Preview {...view.preview} />
         <div className="toolbar">
           {view.preview.ready ?

@@ -1,13 +1,32 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { Preview } from './Preview'
 import { ProposalPanel } from './Proposal'
 import { Results } from './Results'
 import { TaskBoard } from './TaskBoard'
+import { Chat } from './Chat'
 const base = { id: 'r', projectId: 'p', threadId: 't', stage: 'awaiting_approval', runState: 'active', proposalVersion: 2, approvedVersion: null } as const
 const proposal = { roundId: 'r', version: 2, markdown: '# Updated', createdAt: '2026-12-03T00:00:00.000Z' }
 afterEach(cleanup)
+
+it('等待上一条回复时可以编辑下一条草稿，回复后保留草稿', async () => {
+  let finish!: (ok: boolean) => void
+  const send = vi.fn(() => new Promise<boolean>(resolve => { finish = resolve }))
+  const renderChat = (busy: boolean) => <Chat messages={[]} send={send} busy={busy} correction={false} disabled={false} />
+  const { rerender } = render(renderChat(false))
+  const draft = screen.getByRole<HTMLTextAreaElement>('textbox', { name: '发送消息' })
+  fireEvent.change(draft, { target: { value: '第一条' } })
+  fireEvent.click(screen.getByRole('button', { name: '发送' }))
+  expect(send).toHaveBeenCalledWith('第一条')
+  rerender(renderChat(true))
+  expect(draft.disabled).toBe(false)
+  fireEvent.change(draft, { target: { value: '第二条草稿' } })
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: '发送' }).disabled).toBe(true)
+  await act(async () => finish(true))
+  rerender(renderChat(false))
+  expect(draft.value).toBe('第二条草稿')
+})
 
 it('方案使用可导航的标题与列表，原始 HTML 保留为文本', () => {
   render(<ProposalPanel round={base} proposal={{ ...proposal,

@@ -1,7 +1,7 @@
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { dirname, join } from 'node:path'
-import { promisify } from 'node:util'
+import { delimiter, dirname, join } from 'node:path'
+import { promisify, stripVTControlCharacters } from 'node:util'
 import type { Database } from 'better-sqlite3'
 import type { CommandResult, CommandStatus, Operation } from '../../shared/types'
 import { ProjectError, createProjectStore } from '../projects/store'
@@ -12,13 +12,18 @@ export const operations = ['install', 'build', 'test', 'preview'] as const
 const argumentsFor: Record<Operation, string[]> = {
   install: ['ci', '--no-audit', '--no-fund'], build: ['run', 'build'], test: ['test'], preview: ['run', 'preview'],
 }
-const envAllowlist = new Set(['path', 'systemroot', 'windir', 'comspec', 'pathext', 'temp', 'tmp',
+const envAllowlist = new Set(['systemroot', 'windir', 'comspec', 'pathext', 'temp', 'tmp',
   'userprofile', 'appdata', 'localappdata', 'systemdrive', 'home'])
 const outputLimit = 60 * 1024
 const exec = promisify(execFile)
 
 function childEnvironment(env: NodeJS.ProcessEnv, port?: number, token?: string): NodeJS.ProcessEnv {
   const allowed = Object.fromEntries(Object.entries(env).filter(([key]) => envAllowlist.has(key.toLowerCase())))
+  const path = process.platform === 'win32'
+    ? Object.entries(env).find(([key]) => key.toLowerCase() === 'path')?.[1]
+    : env.PATH
+  allowed.PATH = path ? dirname(process.execPath) + delimiter + path : dirname(process.execPath)
+  allowed.NO_COLOR = '1'
   if (port !== undefined) allowed.PORT = String(port)
   if (token) allowed.WORKBENCH_PREVIEW_TOKEN = token
   return allowed
@@ -102,7 +107,8 @@ export function createRunner(db: Database, options: {
       active.delete(runId)
       const endedAt = new Date().toISOString()
       const outcome = stoppedAs ?? (signal ? 'unknown' : code === 0 && !spawnFailed ? 'succeeded' : 'failed')
-      const bounded = output.toString() + (truncated ? '\n[输出已截断]' : '')
+      const bounded = 'Node.js ' + process.version + '\n\n' +
+        stripVTControlCharacters(output.toString()) + (truncated ? '\n[输出已截断]' : '')
       const clean = options.redact?.(bounded) ?? bounded
       try {
         db.prepare('UPDATE command_runs SET ended_at = ?, exit_code = ?, outcome = ?, output = ? WHERE id = ?')
@@ -139,7 +145,7 @@ export function createRunner(db: Database, options: {
         'SELECT output FROM command_runs WHERE round_id = ? AND id = ?',
       ).get(roundId, runId)
       if (!row) throw new ProjectError('COMMAND_NOT_FOUND', '找不到这次命令记录。', 404)
-      return row.output
+      return stripVTControlCharacters(row.output)
     },
   }
 }

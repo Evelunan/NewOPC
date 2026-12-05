@@ -28,9 +28,13 @@ export function Chat({ messages, send, busy, correction, disabled }: {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const value = text.trim()
-    if (value && await send(value)) {
+    if (disabled || busy || !value) return
+    const submittedDraft = text
+    setText('')
+    if (await send(value)) {
       atEnd.current = true
-      setText('')
+    } else {
+      setText(draft => draft || submittedDraft)
     }
   }
   return <section className="paper chat-panel" aria-labelledby="chat-heading">
@@ -49,9 +53,10 @@ export function Chat({ messages, send, busy, correction, disabled }: {
       <label className="sr-only" htmlFor="chat-text">{correction ? '修改要求' : '发送消息'}</label>
       <textarea id="chat-text" rows={3} value={text} maxLength={10000} required
         placeholder={correction ? '告诉工作台需要修改什么' : '描述想法或补充需求'}
-        disabled={disabled || busy} onChange={event => setText(event.currentTarget.value)} />
+        disabled={disabled} onChange={event => setText(event.currentTarget.value)} />
       <div className="composer-footer">
         <small>{disabled ? '当前阶段暂停接收消息。' : '消息与必要的项目上下文会发送至已配置的模型服务。'}</small>
+        {busy && !disabled && <small aria-live="polite">正在处理上一项操作，可以继续编辑草稿。</small>}
         <button className="primary" disabled={disabled || busy || !text.trim()}>{correction ? '提交修正' : '发送'}</button>
       </div>
     </form>

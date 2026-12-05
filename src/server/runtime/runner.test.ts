@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
@@ -68,9 +68,28 @@ it('在固定工作目录执行受控操作，凭据不进入子进程，输出�
   const runner = createRunner(db, { npmCli: script, env: { ...process.env, API_KEY: 'fixture-only' } })
   const result = await runner.runOperation(id, 'test')
   expect(result).toMatchObject({ outcome: 'succeeded', exitCode: 0 })
-  expect(await readFile(join(root, 'ran.txt'), 'utf8')).toBe(root)
+  expect(await realpath(await readFile(join(root, 'ran.txt'), 'utf8'))).toBe(await realpath(root))
   expect(runner.getOutput(id, result.runId).length).toBeLessThan(70000)
   expect(runner.listResults(id)).toEqual([result])
+})
+
+it('npm 脚本从 PATH 使用工作台的 Node，命令输出保留正文和运行时版本', async () => {
+  approve()
+  const script = join(temp, 'npm-fixture.cjs')
+  await writeFile(script, [
+    "const bin = process.env[Object.keys(process.env).find(key => key.toLowerCase() === 'path')].split(require('path').delimiter)[0]",
+    "if (bin !== require('path').dirname(process.execPath)) process.exit(5)",
+    "const node = require('child_process').execFileSync('node', ['--version'], { encoding: 'utf8' }).trim()",
+    "if (node !== process.version) process.exit(6)",
+    "process.stdout.write('\\x1b[31m测试日志\\x1b[0m')",
+  ].join('\n'))
+  const runner = createRunner(db, { npmCli: script, env: { ...process.env, PATH: temp } })
+  const result = await runner.runOperation(id, 'test')
+  expect(result).toMatchObject({ outcome: 'succeeded', exitCode: 0 })
+  expect(runner.getOutput(id, result.runId)).toBe('Node.js ' + process.version + '\n\n测试日志')
+
+  db.prepare('UPDATE command_runs SET output = ? WHERE id = ?').run('\u001b[31m历史日志\u001b[0m', result.runId)
+  expect(runner.getOutput(id, result.runId)).toBe('历史日志')
 })
 
 it('超时后终止运行中的子进程树', async () => {

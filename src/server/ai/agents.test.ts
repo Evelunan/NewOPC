@@ -8,7 +8,8 @@ import { createAgents, createChatAgent } from './agents'
 import { openDatabase } from '../db'
 import { createRunner } from '../runtime/runner'
 
-it('主 Agent 调用设计工具后，根据设计结果回复用户', async () => {
+it.each([false, true])('主 Agent 根据设计结果回复用户（不支持交付物：%s）', async unsupported => {
+  const designReply = unsupported ? '当前 Web 项目流程无法单独交付纯文本文件。' : '谁会使用这个笔记应用？'
   const requests: Array<{ messages: Array<{ role: string; content: string }>; tool_choice?: unknown }> = []
   const model = new ChatOpenAI({
     model: 'workbench-fixture', apiKey: 'fixture',
@@ -23,7 +24,7 @@ it('主 Agent 调用设计工具后，根据设计结果回复用户', async () 
           }],
         } : {
           role: 'assistant', content: step === 2
-            ? JSON.stringify({ reply: '谁会使用这个笔记应用？', proposal: null })
+            ? JSON.stringify({ reply: designReply, proposal: null, unsupported })
             : '我先确认一下，谁会使用这个笔记应用？',
         }
         return Response.json({ id: 'chat_' + step, object: 'chat.completion', model: 'workbench-fixture', created: 1,
@@ -34,6 +35,11 @@ it('主 Agent 调用设计工具后，根据设计结果回复用户', async () 
   const statuses: string[] = []
   const result = await createChatAgent(model)({ idea: '记笔记', messages: [], currentProposal: null },
     status => statuses.push(status))
+  if (unsupported) {
+    expect(requests).toHaveLength(2)
+    expect(result).toEqual({ reply: designReply, proposal: undefined })
+    return
+  }
   expect(requests).toHaveLength(3)
   expect(requests[0].tool_choice).toEqual({ type: 'function', function: { name: 'consult_design' } })
   expect(requests[2].messages.at(-1)).toMatchObject({ role: 'tool', content: expect.stringContaining('谁会使用') })
