@@ -7,6 +7,7 @@ import { buildApi } from '../api'
 import { openDatabase } from '../db'
 import { createRunner } from '../runtime/runner'
 import { createTaskPlanner, type TaskPlanner } from '../workflow/task-plan'
+import type { TaskDetail } from '../../shared/task'
 
 const port = 4315
 const headers = { host: '127.0.0.1:4315', 'x-workbench-token': 'fixture' }
@@ -215,4 +216,31 @@ it('模型适配器请求结构化回复，呈现直接回复与方案，并清�
   expect(requests[0].tool_choice).toEqual({ type: 'function', function: { name: 'plan_workbench_task' } })
   expect(requests[1].messages.at(-1)?.content).toContain('能用中文吗？')
   expect((await get(url)).body).not.toContain(internal)
+})
+
+it('只有批准才启动专业 Agent，GET 详情可看到最小交付', async () => {
+  let calls = 0
+  await app.close()
+  app = buildApi({
+    port, token: 'fixture', db,
+    taskPlanner: async input => input.messages.length === 1 ? { kind: 'reply', text: '可以。' } : planFixture('开始分析'),
+    taskAgents: [{
+      id: 'analysis', label: '分析', tools: [],
+      async run() {
+        calls++
+        return { summary: '整理完成', outputs: [{ title: '清单', text: '行动项一' }] }
+      },
+    }],
+  })
+  const { roundId } = await createTask()
+  const url = '/api/tasks/' + roundId
+  expect((await post(url + '/messages', { text: '能用中文吗？' })).json().kind).toBe('reply')
+  expect((await post(url + '/messages', { text: '开始分析' })).json().kind).toBe('plan')
+  expect(calls).toBe(0)
+  expect((await post(url + '/proposals/1/approve')).statusCode).toBe(200)
+  await expect.poll(async () => (await get(url)).json<TaskDetail>().delivery).toMatchObject({
+    status: 'completed', outputs: [{ stepId: 'summarize', title: '清单', text: '行动项一' }],
+  })
+  expect((await post(url + '/proposals/1/approve')).statusCode).toBe(200)
+  expect(calls).toBe(1)
 })

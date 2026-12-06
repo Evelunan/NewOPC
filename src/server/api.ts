@@ -12,6 +12,8 @@ import { createWorkflow } from './workflow/approval'
 import { createChat } from './workflow/chat'
 import type { ChatAgent } from './ai/agents'
 import type { TaskPlanner } from './workflow/task-plan'
+import type { BuiltinAgent, TaskSummarizer } from './ai/task-agents'
+import { createTaskOrchestrator } from './workflow/task-orchestrator'
 import { createDevelopment, type DevelopmentOptions } from './workflow/tasks'
 import { createControl } from './workflow/control'
 import { createPreview } from './runtime/preview'
@@ -30,6 +32,8 @@ export interface ApiDependencies {
   pickFolder?: FolderPicker
   chatAgent?: ChatAgent
   taskPlanner?: TaskPlanner
+  taskAgents?: readonly BuiltinAgent[]
+  taskSummarizer?: TaskSummarizer
   development?: DevelopmentOptions
 }
 
@@ -84,7 +88,11 @@ export function buildApi(deps: ApiDependencies) {
       proposals.requireRound(id)
     }
     registerProjectRoutes(app, { projects, acceptance })
-    registerTaskRoutes(app, tasks, deps.taskPlanner)
+    const orchestrator = deps.taskAgents && createTaskOrchestrator(deps.db, {
+      agents: deps.taskAgents, summarize: deps.taskSummarizer,
+    })
+    if (orchestrator) app.addHook('preClose', () => orchestrator.close())
+    registerTaskRoutes(app, tasks, deps.taskPlanner, orchestrator)
     registerEventRoutes(app, { events, requireRound })
     if (control) {
       app.addHook('preClose', async () => {

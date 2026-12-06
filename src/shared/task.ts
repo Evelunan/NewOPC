@@ -49,8 +49,30 @@ export interface TaskExecution {
   createdAt: string
 }
 
+export interface StepResult {
+  summary: string
+  outputs: { title: string; text: string }[]
+}
+
+export interface TaskStepOutcome {
+  stepId: string
+  agentId: string
+  status: 'pending' | 'running' | 'completed' | 'failed' | 'blocked'
+  result: StepResult | null
+  reason: string | null
+}
+
+export interface TaskDelivery {
+  status: 'completed' | 'partial' | 'failed'
+  summary: string
+  outputs: (StepResult['outputs'][number] & { stepId: string; agentId: string })[]
+  unfinished: Pick<TaskStepOutcome, 'stepId' | 'agentId' | 'status' | 'reason'>[]
+}
+
 export interface TaskDetail extends TaskSummary {
   messages: ChatMessage[]
   proposals: TaskProposal[]
   execution: TaskExecution | null
+  steps: TaskStepOutcome[]
+  delivery: TaskDelivery | null
 }

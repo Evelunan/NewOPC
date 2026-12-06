@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type { ChatMessage } from '../../shared/types'
 import type { PlanningResult, TaskPlan } from '../../shared/task'
 import { ProjectError } from '../projects/store'
+import { taskAgentRoles } from '../ai/task-agents'
 
 const name = z.string().trim().min(1).max(120)
 const text = z.string().trim().min(1).max(10000)
@@ -88,8 +89,8 @@ export function createTaskPlanner(model: ChatOpenAI, redact: (value: string) => 
       ['system', [
         '你是本地任务工作台的主 Agent。简单问题用 reply 回答，信息不足用 clarify 追问，需要执行时用 plan 提交待用户批准的方案。',
         '方案需包含面向用户的 Markdown、步骤、权限、预期成果和可核对的验收项。用简短且唯一的 ID 表示步骤和验收项。',
-        '从 analysis（分析）、synthesis（归纳）、editing（编辑）、verification（核对）中选择每个步骤的 Agent。',
-        '只安排必要权限。当前没有可引用的输入快照，inputIds 必须为空。有工作区时路径使用工作区内的相对路径，无工作区时读写路径与操作都留空。',
+        '从 ' + Object.entries(taskAgentRoles).map(([id, role]) => id + '（' + role.label + '）').join('、') + ' 中选择每个步骤的 Agent。',
+        '当前专业 Agent 仅处理文本，所有 grant 数组必须为空。需要读取本地资料时请让用户在对话中补充所需的文本。步骤目标须携带执行所需的信息，依赖步骤的文本成果会作为交接传入。',
         '根据最新消息修订已有方案。你处于规划阶段，不能读取本地文件、执行命令或声称已经交付。',
       ].join('\n')],
       ['human', JSON.stringify({

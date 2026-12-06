@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { realpathSync, statSync } from 'node:fs'
 import type { Database } from 'better-sqlite3'
 import type { ChatMessage } from '../../shared/types'
-import type { TaskDetail, TaskExecution, TaskPlan, TaskProposal, TaskSummary } from '../../shared/task'
+import type { StepResult, TaskDelivery, TaskDetail, TaskExecution, TaskPlan, TaskProposal, TaskStepOutcome, TaskSummary } from '../../shared/task'
 import { parsePlanningResult } from '../workflow/task-plan'
 import { createEventStore } from './events'
 import { createProposalStore } from './proposals'
@@ -36,6 +36,16 @@ export function createTaskStore(db: Database) {
     SELECT round_id AS roundId, version, id AS executionId, created_at AS createdAt
     FROM task_executions WHERE round_id = ? AND version = ?
   `)
+  const selectSteps = db.prepare<[string, number], Omit<TaskStepOutcome, 'result'> & { result: string | null }>(`
+    SELECT step_id AS stepId, agent_id AS agentId, status, result, reason
+    FROM task_steps WHERE round_id = ? AND version = ? ORDER BY rowid
+  `)
+  const selectDelivery = db.prepare<[string, number], { delivery: string }>(`
+    SELECT delivery FROM task_deliveries WHERE round_id = ? AND version = ?
+  `)
+  function listSteps(id: string, version: number): TaskStepOutcome[] {
+    return selectSteps.all(id, version).map(row => ({ ...row, result: row.result ? JSON.parse(row.result) as StepResult : null }))
+  }
 
   function requireTask(id: string) {
     const task = selectTask.get(id)
@@ -45,6 +55,8 @@ export function createTaskStore(db: Database) {
 
   function getTask(id: string): TaskDetail {
     const task = requireTask(id)
+    const version = task.approvedVersion
+    const saved = version === null ? undefined : selectDelivery.get(id, version)
     return {
       ...task,
       messages: selectMessages.all(id),
@@ -52,7 +64,9 @@ export function createTaskStore(db: Database) {
         const structure: Omit<TaskPlan, 'markdown'> = JSON.parse(details)
         return { ...proposal, plan: { ...structure, markdown: proposal.markdown } }
       }),
-      execution: task.approvedVersion === null ? null : selectExecution.get(id, task.approvedVersion) ?? null,
+      execution: version === null ? null : selectExecution.get(id, version) ?? null,
+      steps: version === null ? [] : listSteps(id, version),
+      delivery: saved ? JSON.parse(saved.delivery) as TaskDelivery : null,
     }
   }
 
@@ -145,6 +159,7 @@ export function createTaskStore(db: Database) {
     },
     listTasks: () => list.all(),
     getTask: db.transaction(getTask),
+    listSteps,
     requireTask,
     isGenericRound: (id: string) => selectTask.get(id) !== undefined,
     beginMessage(id: string, text: string) {

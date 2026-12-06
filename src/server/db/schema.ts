@@ -119,6 +119,25 @@ const migrations = [`
   CREATE VIEW v1_rounds AS
     SELECT rounds.rowid, rounds.* FROM rounds
     WHERE NOT EXISTS (SELECT 1 FROM task_rounds WHERE task_rounds.round_id = rounds.id);
+`, `
+  CREATE TABLE task_steps (
+    round_id TEXT NOT NULL,
+    version INTEGER NOT NULL,
+    step_id TEXT NOT NULL,
+    agent_id TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('pending', 'running', 'completed', 'failed', 'blocked')),
+    result TEXT,
+    reason TEXT,
+    PRIMARY KEY (round_id, version, step_id),
+    FOREIGN KEY (round_id, version) REFERENCES task_executions(round_id, version)
+  );
+  CREATE TABLE task_deliveries (
+    round_id TEXT NOT NULL,
+    version INTEGER NOT NULL,
+    delivery TEXT NOT NULL,
+    PRIMARY KEY (round_id, version),
+    FOREIGN KEY (round_id, version) REFERENCES task_executions(round_id, version)
+  );
 `]
 
 export function migrate(db: Database) {

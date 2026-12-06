@@ -7,6 +7,7 @@ import { createModel } from './ai/model'
 import { createAgents, createChatAgent } from './ai/agents'
 import { createRunner } from './runtime/runner'
 import { createTaskPlanner } from './workflow/task-plan'
+import { createTaskAgents, createTaskSummarizer } from './ai/task-agents'
 
 try {
   const config = loadConfig(process.env)
@@ -23,6 +24,8 @@ try {
     },
     development: { runner, agents: context => createAgents(model, context), redact },
     taskPlanner: createTaskPlanner(model, redact),
+    taskAgents: createTaskAgents(model, redact),
+    taskSummarizer: createTaskSummarizer(model, redact),
   })
   app.addHook('onClose', async () => db.close())
   const url = await app.listen({ host: '127.0.0.1', port: config.port }).catch(async error => {

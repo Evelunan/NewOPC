@@ -69,7 +69,7 @@ type PlanningResult =
 
 **文件**　新增 `src/server/ai/task-agents.ts`、`src/server/workflow/task-orchestrator.ts`、`src/server/workflow/task-orchestrator.test.ts`。修改任务 1 的计划、存储、数据库和路由文件及 `src/server/main.ts`。
 
-**接口**　`createTaskOrchestrator(db, { agents, planner })` 提供 `runApproved(roundId: string, version: number): Promise<void>`。规划器返回任务 1 的 `PlanningResult`。`agents` 按 ID 查找内置 Agent，运行接口使用以下契约。`handoff` 由服务端从已落库的依赖成果构造。
+**接口**　`createTaskOrchestrator(db, { agents, summarize })` 提供 `runApproved(roundId: string, version: number): Promise<void>`。规划器仍由任务路由调用并返回任务 1 的 `PlanningResult`。`agents` 按 ID 查找内置 Agent，运行接口使用以下契约。`handoff` 由服务端从已落库的依赖成果构造。任务详情新增 `steps` 和 `delivery`。本阶段同一轮次逐步执行，文本成果和未完成事项先落库，主 Agent 摘要生成后补入交付记录。
 
 ```ts
 type StepResult = { summary: string; outputs: { title: string; text: string }[] }
@@ -88,10 +88,11 @@ type BuiltinAgent = {
 }
 ```
 
-- [ ] 编写确定性用例。主 Agent 直接回答时无委派。单子任务只调用指定 Agent。交接用例将分析 Agent 的持久化输出交给核对 Agent。另测未知 Agent、未批准调用、重复并发调度和单个失败后的依赖阻塞。
-- [ ] 运行 `npm test -- src/server/workflow/task-orchestrator.test.ts src/server/routes/tasks.test.ts`，确认预期失败。
-- [ ] 登记分析、归纳、编辑与验证职责，注册项声明输入、输出、工具 ID 和模型适配器。复用已有模型工厂和 Agent 接入，结构化模型结果须经后端校验。以 `(roundId, version, stepId)` 持久化并原子领取子任务，由批准接口在事务提交后启动调度。只领取依赖已完成且资源范围互不冲突的任务。记录委派、已落库交接、完成和失败，保留独立分支的结果。主 Agent 汇总成果和未完成事项，通过任务详情返回。
-- [ ] 复跑任务测试和 `npm run typecheck`。预期第二个 Agent 读取到第一个 Agent 的已保存结果，重复调度只领取一次。提交 `feat: 跑通按需委派与成果交接`。
+- [x] 编写确定性用例。主 Agent 直接回答时无委派。单子任务只调用指定 Agent。交接用例将分析 Agent 的持久化输出交给核对 Agent。另测未知 Agent、未批准调用、重复并发调度和单个失败后的依赖阻塞。
+- [x] 运行 `npm test -- src/server/workflow/task-orchestrator.test.ts src/server/routes/tasks.test.ts` 的等价 Vitest 直调命令，确认预期失败。
+- [x] 登记分析、归纳、编辑与验证职责，输入输出使用统一契约，工具列表为空。复用已有模型工厂，后端校验结构化结果。以 `(roundId, version, stepId)` 持久化并原子领取子任务，由批准接口在事务提交后启动调度。依赖完成后逐步领取，记录委派、交接、完成、失败和阻塞。主 Agent 汇总成果和未完成事项，通过任务详情返回。
+- [x] 复跑任务测试和 `npm run typecheck`。第二个 Agent 读取第一个 Agent 的已保存结果，重复调度只领取一次。
+- [x] 用户授权自审后提交 `feat: 跑通按需委派与成果交接`。
 
 ## 任务 3　输入快照、工作区与受控工具
 

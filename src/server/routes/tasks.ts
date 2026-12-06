@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { ProjectError } from '../projects/store'
 import type { createTaskStore } from '../projects/task-store'
 import type { TaskPlanner } from '../workflow/task-plan'
+import type { createTaskOrchestrator } from '../workflow/task-orchestrator'
 import { parseEventCursor } from './validation'
 
 const taskInput = z.object({
@@ -13,6 +14,7 @@ const messageInput = z.object({ text: z.string().trim().min(1).max(10000) })
 
 export function registerTaskRoutes(
   app: FastifyInstance, tasks: ReturnType<typeof createTaskStore>, planner?: TaskPlanner,
+  orchestrator?: ReturnType<typeof createTaskOrchestrator>,
 ) {
   const busy = new Set<string>()
   app.post('/api/tasks', async (req, reply) => {
@@ -43,6 +45,12 @@ export function registerTaskRoutes(
   })
   app.post<{ Params: { roundId: string; version: string } }>(
     '/api/tasks/:roundId/proposals/:version/approve',
-    async req => tasks.approve(req.params.roundId, parseEventCursor(req.params.version)),
+    async req => {
+      const execution = tasks.approve(req.params.roundId, parseEventCursor(req.params.version))
+      void orchestrator?.runApproved(execution.roundId, execution.version).catch(() => {
+        app.log.error('通用任务调度未能完成。')
+      })
+      return execution
+    },
   )
 }
